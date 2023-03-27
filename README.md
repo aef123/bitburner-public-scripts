@@ -4,7 +4,7 @@ This repository contains some general purpose utility scripts I've built for the
 
 This repository also shows how you can code for BitBurner using an external editor in TypeScript. With full intellisense, automatic build, and automatic push of the files to BitBurner. If you run both the BuildWatcher and the FileSync you can make a change to a source file, and it will automatically be built and pushed to the game every time you save.
 
-While the general build and publish mechanism should work with any version of the game support Web Sockets, I can not guarantee these scripts are backwards compatible with older versions of the game. I play exclusively from the bitburner-official repository
+While the general build and publish mechanism should work with any version of the game which supports Web Sockets, I can not guarantee these scripts are backwards compatible with older versions of the game. I play exclusively from the bitburner-official repository
 
 ## Configuration
 
