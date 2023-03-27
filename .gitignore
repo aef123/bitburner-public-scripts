@@ -102,3 +102,9 @@ dist
 
 # TernJS port file
 .tern-port
+
+# output directory
+/out/*
+
+# BitBurner NetScript definitions. These are pulled direct from the game automatically via the fileSync
+NetScriptDefinitions.d.ts
