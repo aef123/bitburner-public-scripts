@@ -1,10 +1,6 @@
 # Bitburner-Scripts
 
-This repository contains some general purpose utility scripts I've built for the game BitBurner. I do not include any of my uses of these scripts, as the fun of BitBurner is building your own game automation. However, it's my hope these utility scripts will be useful to others.
-
-This repository also shows how you can code for BitBurner using an external editor in TypeScript. With full intellisense, automatic build, and automatic push of the files to BitBurner. If you run both the BuildWatcher and the FileSync you can make a change to a source file, and it will automatically be built and pushed to the game every time you save.
-
-While the general build and publish mechanism should work with any version of the game which supports Web Sockets, I can not guarantee these scripts are backwards compatible with older versions of the game. I play exclusively from the bitburner-official repository
+This repository contains some general purpose utility scripts I've built for the game BitBurner. It also shows how you can code for BitBurner using an external editor in TypeScript with full intellisense, automatic build, and automatic push of the files to BitBurner. 
 
 ## Configuration
 
@@ -17,7 +13,7 @@ While the general build and publish mechanism should work with any version of th
     * I recommend VS Code
 
 ### Setup
-The following instructions assume you are using Windows. If you are using other platforms, just look in the batch files (.cmd) for the commands to run. They're both one-liners.
+The following instructions assume you are using Windows. 
 
 1) From a new command prompt run 'startBuildWatcher.cmd'
 
@@ -39,7 +35,7 @@ Assuming everything above is set up correctly, the following should happen.
 You can now run any of the published scripts within the game.
 
 ### Imports
-Authoring scripts in typescript such that they will be able to provide full intellisense and build capabailities, yet have the resultant .js file able to execute from within BitBurner took me a lot of trial and error. I finally found a model that works consistently.
+To enable imports to work across both Typescript at build time, and execution within BitBurner you need to do the following:
 
 * Do not include file extensions on your import lines. 
 * When referencing NetScriptDefinitions, do so via the path relative to the script which is importing it '../../NetScriptDefinitions.d.ts'
