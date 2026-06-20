@@ -26,7 +26,7 @@ export async function main(ns: NS): Promise<void>
 
 async function runExamples(ns: NS): Promise<void>
 {
-    ns.tail();
+    ns.ui.openTail();
 
     // Create a remote logger
     let logger: ILogger = new RemoteLogger(ns, PortType.GLOBAL_LOGGER, LogLevel.INFO, "allExamples.js");
