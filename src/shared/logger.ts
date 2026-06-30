@@ -25,6 +25,43 @@ export class NullLogger implements ILogger
     }
 }
 
+export class TelemetryLogger implements ILogger {
+    private ns: NS;
+
+    constructor(ns: NS) {
+        this.ns = ns;     
+    }    
+
+    log(message: string, level: LogLevel = LogLevel.INFO): boolean 
+    {
+        switch (level){
+            case LogLevel.ERROR:
+                this.ns.telemetry.error(message);
+                break;
+            case LogLevel.WARNING:
+                this.ns.telemetry.warn(message);
+                break;
+            case LogLevel.INFO:
+                this.ns.telemetry.info(message);
+                break;                
+            case LogLevel.VERBOSE:
+                this.ns.telemetry.debug(message);
+                break;
+            case LogLevel.DEBUG:
+                this.ns.telemetry.debug(message);
+                break;
+            case LogLevel.GLOBAL:
+                this.ns.telemetry.info(message);
+                break;
+            default:
+                this.ns.telemetry.debug(`Invalid log level: ${level}`);
+                return false;
+        }
+
+        return true;
+    }
+}
+
 export class Logger implements ILogger {
     private ns: NS;
     private level: LogLevel;

@@ -43,9 +43,11 @@ a ⬜ system, offer to generate its doc first, then flip its row to ✅ here.
 | Hacknet (nodes & servers, hashes) | ✅ | [hacknet.md](hacknet.md) |
 | Stock market (TIX/4S, positions, forecast) | ✅ | [stock-market.md](stock-market.md) |
 | Singularity (automate factions/augs/work/crime via `ns.singularity`) | ⬜ | _not yet_ |
-| Coding contracts | ⬜ | _not yet_ |
-| Crimes & work (`ns.singularity` crime/work loops) | ⬜ | _not yet_ |
+| Coding contracts | ✅ | [coding-contracts.md](coding-contracts.md) |
+| Crimes (`ns.singularity` crime info & EV) | ✅ | [crimes.md](crimes.md) |
+| Work (company/faction/class via `ns.singularity`) | ⬜ | _not yet_ |
 | Programs & the darkweb/TOR | ⬜ | _not yet_ |
+| Darknet (`ns.dnet.*`, fork-specific) | ✅ | [darknet.md](darknet.md) |
 | Sleeves | ⬜ | _not yet_ |
 | Grafting | ⬜ | _not yet_ |
 | Gangs | ⬜ | _not yet_ |

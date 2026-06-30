@@ -1,21 +1,20 @@
 {
-    "compilerOptions": {        
-        "target":"ESNext",
-        "module": "esnext",
-        "moduleResolution": "Node",
+    "compilerOptions": {
+        "target": "ESNext",
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
         "noImplicitThis": true,
         "sourceMap": true,
         "skipLibCheck": true,
-        "strict": true,        
+        "strict": true,
         "esModuleInterop": true,
         "isolatedModules": true,
         "outDir": "out/",
-        "baseUrl": "src/",
         "rootDir": "src/",
         "allowJs": true,
-        "paths":{
-            "@nsdefs": ["../NetscriptDefinitions"]
+        "paths": {
+            "*": ["./src/*"]
         }
     },
-    "include":["NetscriptDefinitions.d.ts", "src/**/*"]    
+    "include": ["NetScriptDefinitions.d.ts", "src/**/*"]
 }

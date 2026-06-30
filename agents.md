@@ -172,9 +172,15 @@ before scripting that system; obey the **on-demand rule** (§0) for any ⬜ syst
 - [hacknet.md](docs/game-architecture/hacknet.md) — nodes vs servers, upgrade ROI loop, hashes.
 - [stock-market.md](docs/game-architecture/stock-market.md) — TIX/4S access, positions,
   forecast-driven trading.
+- [coding-contracts.md](docs/game-architecture/coding-contracts.md) — finding/solving `.cct`
+  contracts, the `ns.codingcontract` API, all ~30 types.
+- [crimes.md](docs/game-architecture/crimes.md) — success formula, the EV/training math,
+  `ns.singularity` crime info.
+- [darknet.md](docs/game-architecture/darknet.md) — fork-specific `ns.dnet.*`: sessions,
+  cracking, caches, stasis links, migration.
 
 **Advanced systems (⬜ — ask before scripting; see the tracker):**
-Singularity · coding contracts · crimes/work · programs & darkweb · sleeves · grafting · gangs ·
+Singularity · company/faction work · programs & darkweb · sleeves · grafting · gangs ·
 corporations · bladeburner · Stanek's Gift · IPvGO · infiltration · BitNodes/Source-Files
 (detailed) · intelligence · Formulas API. Full status in
 [docs/game-architecture/README.md](docs/game-architecture/README.md).
