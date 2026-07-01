@@ -36,25 +36,25 @@ export class TelemetryLogger implements ILogger {
     {
         switch (level){
             case LogLevel.ERROR:
-                this.ns.telemetry.error(message);
+                this.ns.telemetry.logs.error(message);
                 break;
             case LogLevel.WARNING:
-                this.ns.telemetry.warn(message);
+                this.ns.telemetry.logs.warn(message);
                 break;
             case LogLevel.INFO:
-                this.ns.telemetry.info(message);
+                this.ns.telemetry.logs.info(message);
                 break;                
             case LogLevel.VERBOSE:
-                this.ns.telemetry.debug(message);
+                this.ns.telemetry.logs.debug(message);
                 break;
             case LogLevel.DEBUG:
-                this.ns.telemetry.debug(message);
+                this.ns.telemetry.logs.debug(message);
                 break;
             case LogLevel.GLOBAL:
-                this.ns.telemetry.info(message);
+                this.ns.telemetry.logs.info(message);
                 break;
             default:
-                this.ns.telemetry.debug(`Invalid log level: ${level}`);
+                this.ns.telemetry.logs.debug(`Invalid log level: ${level}`);
                 return false;
         }
 
