@@ -1,6 +1,7 @@
 import { NS } from "../NetScriptDefinitions";
 import { listServers } from "shared/serverWalker";
-import { ILogger, Logger, LogLevel, TelemetryLogger } from "shared/logger";
+import { ILogger, LogLevel } from "shared/logger";
+import { OtlpClient, OtlpLogger } from "shared/otlpTelemetry";
 
 /**
  * Auto-solver for coding contracts. Crawls the whole network, and for every
@@ -606,9 +607,16 @@ interface Counts {
 /**
  * One scan of `hosts`: solve every new `.cct`. `handled` remembers contracts
  * already failed/skipped this run so we don't retry them (and waste attempts).
+ *
+ * Tracing: passes with zero new contracts emit NO spans (a scan runs every 10s —
+ * empty traces would be noise). The pass span is created lazily on the first
+ * contract, with a child span per contract carrying host/file/type/result.
  */
-function solvePass(ns: NS, hosts: string[], dry: boolean, quiet: boolean, handled: Set<string>): Counts {
+function solvePass(ns: NS, hosts: string[], dry: boolean, quiet: boolean, handled: Set<string>, otel: OtlpClient): Counts {
   const c: Counts = { found: 0, solved: 0, failed: 0, skipped: 0 };
+  let passSpan = "";
+  const pass = (): string => (passSpan ||= otel.traces.startSpan("solve-contracts.pass", { attributes: { dry } }));
+
   for (const host of hosts) {
     for (const file of ns.ls(host, ".cct")) {
       const key = `${host}/${file}`;
@@ -616,11 +624,13 @@ function solvePass(ns: NS, hosts: string[], dry: boolean, quiet: boolean, handle
       c.found++;
 
       const type = ns.codingcontract.getContractType(file, host);
+      const span = otel.traces.startSpan("contract", { parent: pass(), attributes: { host, file, type } });
       const solver = SOLVERS[type];
       if (!solver) {
         c.skipped++;
         handled.add(key);
         ns.tprint(`SKIP   ${key}: no solver for "${type}"`);
+        otel.traces.endSpan(span, { attributes: { result: "skipped" } });
         continue;
       }
 
@@ -631,12 +641,14 @@ function solvePass(ns: NS, hosts: string[], dry: boolean, quiet: boolean, handle
         c.failed++;
         handled.add(key);
         ns.tprint(`ERROR  ${key} (${type}): ${String(err)}`);
+        otel.traces.endSpan(span, { error: true, attributes: { result: "error", reason: String(err) } });
         continue;
       }
 
       if (dry) {
         handled.add(key);
         ns.tprint(`DRY    ${key} (${type}) -> ${Array.isArray(answer) ? JSON.stringify(answer) : String(answer)}`);
+        otel.traces.endSpan(span, { attributes: { result: "dry" } });
         continue;
       }
 
@@ -644,12 +656,20 @@ function solvePass(ns: NS, hosts: string[], dry: boolean, quiet: boolean, handle
       if (reward) {
         c.solved++;
         if (!quiet) ns.tprint(`SOLVED ${key} (${type}): ${reward}`);
+        otel.traces.endSpan(span, { attributes: { result: "solved", reward } });
       } else {
         c.failed++;
         handled.add(key);
         ns.tprint(`FAILED ${key} (${type}) — tries left: ${ns.codingcontract.getNumTriesRemaining(file, host)}`);
+        otel.traces.endSpan(span, { error: true, attributes: { result: "failed" } });
       }
     }
+  }
+
+  if (passSpan) {
+    otel.traces.endSpan(passSpan, {
+      attributes: { found: c.found, solved: c.solved, failed: c.failed, skipped: c.skipped },
+    });
   }
   return c;
 }
@@ -669,23 +689,26 @@ export async function main(ns: NS): Promise<void> {
   const once = flags.once as boolean;
   const interval = flags.interval as number;
 
-  const log: ILogger = new TelemetryLogger(ns);
+  const otlp = new OtlpLogger(ns);
+  const log: ILogger = otlp;
+  const otel = otlp.client;
 
   const handled = new Set<string>();
   const summary = (c: Counts): string =>
     `Contracts: ${c.found} found, ${c.solved} solved, ${c.failed} failed, ${c.skipped} skipped${dry ? " (dry run)" : ""}`;
 
   if (once) {
-    const c = solvePass(ns, onlyHost ? [onlyHost] : listServers(ns), dry, quiet, handled);
+    const c = solvePass(ns, onlyHost ? [onlyHost] : listServers(ns), dry, quiet, handled, otel);
     //ns.tprint(summary(c));
     log.log(summary(c),LogLevel.INFO);
+    await otel.flush(); // ship the pass's spans/logs before the script exits
     return;
   }
 
   ns.tprint(`solve-contracts looping every ${interval}ms — watching for new contracts...`);
   log.log(`solve-contracts looping every ${interval}ms — watching for new contracts...`,LogLevel.INFO);
   while (true) {
-    const c = solvePass(ns, onlyHost ? [onlyHost] : listServers(ns), dry, quiet, handled);
+    const c = solvePass(ns, onlyHost ? [onlyHost] : listServers(ns), dry, quiet, handled, otel);
     if (c.found > 0) ns.tprint(summary(c));
     await ns.sleep(interval);
   }

@@ -37,7 +37,12 @@ export interface OtlpConfig {
   includeScriptInfo?: boolean;
   /** Explicit histogram bucket boundaries. */
   histogramBounds?: number[];
+  /** Also ns.print each emitted log to the script's own tail. Default false (OtlpLogger: true). */
+  echoToScriptLog?: boolean;
 }
+
+/** Default collector endpoint — the desktop OtelCollector's CORS-open receiver. */
+export const DEFAULT_OTLP_ENDPOINT = "http://localhost:4319";
 
 interface AnyValue {
   stringValue?: string;
@@ -144,6 +149,7 @@ export class OtlpClient {
   private readonly scriptInfo: KeyValue[];
   private readonly startTimeUnixNano = nowNano();
   private readonly bounds: number[];
+  private readonly echo: boolean;
 
   private logBuffer: LogRecord[] = [];
   private finishedSpans: FinishedSpan[] = [];
@@ -185,6 +191,7 @@ export class OtlpClient {
     this.maxBatch = config.maxBatch ?? 64;
     this.flushIntervalMs = config.flushIntervalMs ?? 5000;
     this.bounds = config.histogramBounds ?? DEFAULT_BOUNDS;
+    this.echo = config.echoToScriptLog ?? false;
     this.resource = toKeyValues({
       "service.name": config.serviceName ?? "bitburner-scripts",
       ...(config.resourceAttributes ?? {}),
@@ -205,6 +212,7 @@ export class OtlpClient {
   private emitLog(message: string, level: LogLevel, attributes?: Attributes): boolean {
     if (level !== LogLevel.GLOBAL && level > this.level) return false;
     const [severityNumber, severityText] = toSeverity(level);
+    if (this.echo) this.ns.print(`[${severityText}] ${message}`);
     this.logBuffer.push({
       timeUnixNano: nowNano(),
       severityNumber,
@@ -406,12 +414,15 @@ export class OtlpClient {
 
 /**
  * Logs-only convenience that implements the repo's ILogger interface, so it drops into
- * anything that takes an ILogger. Wraps an OtlpClient.
+ * anything that takes an ILogger. Wraps an OtlpClient. This is the replacement for the
+ * old engine-backed TelemetryLogger (stock Bitburner has no ns.telemetry): zero-config
+ * `new OtlpLogger(ns)` ships to http://localhost:4319 and echoes to the script's tail.
  */
 export class OtlpLogger implements ILogger {
-  private readonly client: OtlpClient;
-  constructor(ns: NS, config: OtlpConfig) {
-    this.client = new OtlpClient(ns, config);
+  /** The underlying full client — use it to emit traces/metrics through the same connection. */
+  readonly client: OtlpClient;
+  constructor(ns: NS, config: Partial<OtlpConfig> = {}) {
+    this.client = new OtlpClient(ns, { endpoint: DEFAULT_OTLP_ENDPOINT, echoToScriptLog: true, ...config });
   }
   log(message: string, level: LogLevel = LogLevel.INFO): boolean {
     return this.client.logs.log(message, level);

@@ -1,5 +1,6 @@
 import { NS } from "../NetScriptDefinitions";
-import { ILogger, Logger, LogLevel, TelemetryLogger } from "shared/logger";
+import { ILogger, LogLevel } from "shared/logger";
+import { OtlpLogger } from "shared/otlpTelemetry";
 
 /**
  * Minimal HGW worker — keeps ONE target server prepped and skims its money,
@@ -40,7 +41,7 @@ export async function main(ns: NS): Promise<void> {
   const moneyThresh = flags.moneyThresh as number;
   const secOffset = flags.secOffset as number;
   const target = (flags._ as string[])[0];
-  const log: ILogger = new TelemetryLogger(ns);
+  const log: ILogger = new OtlpLogger(ns);
 
   if (!target) {
     //ns.tprint("ERROR: hgw-worker.js needs a target, e.g. `run hgw-worker.js n00dles`");

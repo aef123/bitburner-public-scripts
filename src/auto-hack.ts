@@ -1,6 +1,7 @@
 import { NS } from "../NetScriptDefinitions";
 import { walkServers } from "shared/serverWalker";
-import { ILogger, Logger, LogLevel, TelemetryLogger } from "shared/logger";
+import { ILogger, LogLevel } from "shared/logger";
+import { OtlpLogger } from "shared/otlpTelemetry";
 
 /**
  * Beginner auto-hacker / orchestrator.
@@ -16,9 +17,12 @@ import { ILogger, Logger, LogLevel, TelemetryLogger } from "shared/logger";
  *      flows to the next target instead of over-saturating one. This avoids the
  *      waste of 50 servers all hammering (and uncoordinatedly depleting) a
  *      single target.
- *   4. Deploys hgw-worker.js onto every rooted server (cloud servers included),
+ *   4. Syncs EVERY script on home (all .js, shared libs included) to every rooted
+ *      server, overwriting stale copies so the whole fleet stays up to date each
+ *      pass — not just the worker.
+ *   5. Deploys hgw-worker.js onto every rooted server (cloud servers included),
  *      filling each one's RAM with workers aimed at its assigned target(s).
- *   5. If Singularity (Source-File 4) is available, installs backdoors on every
+ *   6. If Singularity (Source-File 4) is available, installs backdoors on every
  *      eligible server (rooted, level met, not owned, not already backdoored).
  *
  * On home it never pushes total RAM usage above `homeMaxPct` (default 75%), so
@@ -60,22 +64,18 @@ export async function main(ns: NS): Promise<void> {
   const oversample = flags.oversample as number;
   const wantBackdoor = flags.backdoor as boolean;
 
-  // Logger writes to this script's tail (ERROR/WARNING also go to the terminal).
-  // Run `auto-hack.js --logLevel 4` for full per-server DEBUG output.
-  const log: ILogger = new TelemetryLogger(ns);
+  // Pure user-space OTLP telemetry — logs ship to the collector AND echo to this
+  // script's tail; every management pass is traced (auto-hack.pass > walk / root /
+  // sync / plan / deploy / backdoor). Run `auto-hack.js --logLevel 4` for DEBUG output.
+  const otlp = new OtlpLogger(ns, { level: flags.logLevel as number });
+  const log: ILogger = otlp;
+  const otel = otlp.client;
 
   const workerRam = ns.getScriptRam(WORKER);
   if (workerRam === 0) {
     log.log(`${WORKER} not found in-game. Make sure it compiled and synced.`, LogLevel.ERROR);
     return;
   }
-
-  // The worker (and anything it imports) needs its shared libraries present on the
-  // target server, or its imports fail to resolve. Copy hgw-worker.js PLUS every
-  // shared library (shared/*.js, including nested dirs) to each host. Computed once
-  // from home; ns.ls(host, substring) returns every file whose name contains it.
-  const deployFiles = [WORKER, ...ns.ls("home", "shared/").filter((f) => f.endsWith(".js"))];
-  log.log(`Deploy bundle: ${deployFiles.join(", ")}`, LogLevel.VERBOSE);
 
   // Singularity (SF-4) is needed to auto-install backdoors. The ns.singularity
   // object always exists, but its functions throw without SF-4 — so feature-detect
@@ -96,10 +96,16 @@ export async function main(ns: NS): Promise<void> {
   // hgw-worker.js to each host (overwriting any stale copy) and restart running
   // workers. This is why re-running auto-hack picks up new worker code.
   let firstPass = true;
+  let passNum = 0;
 
   while (true) {
+    // Each management pass is one trace: a root span with a child per phase.
+    passNum++;
+    const passSpan = otel.traces.startSpan("auto-hack.pass", { attributes: { pass: passNum, firstPass } });
+
     // 1) Walk the WHOLE network (recursively), logging each server as we reach it.
     //    Keep each server's path from home — Singularity backdoor navigation needs it.
+    const walkSpan = otel.traces.startSpan("walk", { parent: passSpan });
     const servers: string[] = [];
     const paths = new Map<string, string[]>();
     walkServers(ns, (node) => {
@@ -126,9 +132,11 @@ export async function main(ns: NS): Promise<void> {
     }
 
     log.log(`Walked ${servers.length} servers (incl. cloud).`, LogLevel.VERBOSE);
+    otel.traces.endSpan(walkSpan, { attributes: { servers: servers.length } });
 
     // 2) Root everything reachable. Per-server try/catch so one odd server can't
     //    abort the pass.
+    const rootSpan = otel.traces.startSpan("root", { parent: passSpan });
     let rooted = 0;
     for (const host of servers) {
       try {
@@ -144,9 +152,23 @@ export async function main(ns: NS): Promise<void> {
       }
     }
 
+    otel.traces.endSpan(rootSpan, { attributes: { rooted, servers: servers.length } });
+
+    // 2b) Sync ALL home scripts to every rooted server and keep them fresh. scp
+    //     overwrites, so code recompiled while this runs propagates each pass; the
+    //     list is recomputed every pass so newly-added scripts are picked up too.
+    //     This also guarantees the worker's shared-library imports resolve on host.
+    const syncSpan = otel.traces.startSpan("sync", { parent: passSpan });
+    const scripts = ns.ls("home").filter((f) => f.endsWith(".js"));
+    const rootedHosts = servers.filter((h) => h !== "home" && ns.hasRootAccess(h));
+    const synced = syncScripts(ns, rootedHosts, scripts, log);
+    log.log(`Synced ${scripts.length} scripts to ${synced}/${rootedHosts.length} rooted servers.`, LogLevel.VERBOSE);
+    otel.traces.endSpan(syncSpan, { attributes: { scripts: scripts.length, synced, hosts: rootedHosts.length } });
+
     // 3) Build a per-host plan: host -> (target -> threads). Either force one
     //    target, or spread the fleet across multiple targets, capping each at the
     //    RAM it can absorb (a big host is split across several targets).
+    const planSpan = otel.traces.startSpan("plan", { parent: passSpan });
     const deployHosts = servers.filter((h) => ns.hasRootAccess(h) && ns.getServerMaxRam(h) > 0);
     let plan: Map<string, Map<string, number>>;
     if (forcedTarget) {
@@ -156,25 +178,32 @@ export async function main(ns: NS): Promise<void> {
         if (threads >= 1) plan.set(h, new Map([[forcedTarget, threads]]));
       }
       log.log(`Forced target ${forcedTarget} for all hosts.`, LogLevel.VERBOSE);
+      otel.traces.setSpanAttributes(planSpan, { forcedTarget });
     } else {
       const targets = candidateTargets(ns, servers);
       if (targets.length === 0) {
         log.log("No hackable target yet (level too low?). Waiting...", LogLevel.INFO);
+        // Close out the trace before waiting — this pass is over.
+        otel.traces.endSpan(planSpan, { attributes: { targets: 0 } });
+        otel.traces.endSpan(passSpan, { attributes: { waiting: true } });
         await ns.sleep(interval);
         continue;
       }
       plan = allocate(ns, deployHosts, targets, workerRam, homeReserve, homeMaxPct, hackFraction, oversample, log);
       log.log(`${targets.length} candidate targets; planned ${plan.size} hosts.`, LogLevel.VERBOSE);
+      otel.traces.setSpanAttributes(planSpan, { targets: targets.length });
     }
+    otel.traces.endSpan(planSpan, { attributes: { hosts: plan.size } });
 
     // 4) Reconcile each host's running workers to its plan. Per-host try/catch so
     //    one bad server can't abort the pass.
+    const deploySpan = otel.traces.startSpan("deploy", { parent: passSpan });
     let relaunched = 0;
     const perTarget = new Map<string, number>();
     for (const [host, hostPlan] of plan) {
       for (const [t, th] of hostPlan) perTarget.set(t, (perTarget.get(t) ?? 0) + th);
       try {
-        if (deployHost(ns, host, hostPlan, firstPass, deployFiles, log) > 0) relaunched++;
+        if (deployHost(ns, host, hostPlan, firstPass, log) > 0) relaunched++;
       } catch (err) {
         log.log(`deploy failed on ${host}: ${String(err)}`, LogLevel.ERROR);
       }
@@ -191,14 +220,22 @@ export async function main(ns: NS): Promise<void> {
         `over ${plan.size} hosts (${relaunched} (re)deployed) | top ${top}`,
       LogLevel.INFO,
     );
+    otel.traces.endSpan(deploySpan, {
+      attributes: { hosts: plan.size, relaunched, threads: totalThreads, targets: perTarget.size },
+    });
 
     // 5) If Singularity is available, install backdoors on eligible servers. This
     //    blocks (each backdoor takes ~hack time), so it runs after deployment.
     if (canBackdoor) {
+      const backdoorSpan = otel.traces.startSpan("backdoor", { parent: passSpan });
       const installed = await installBackdoors(ns, paths, log);
       if (installed > 0) log.log(`Installed ${installed} backdoor(s) this pass.`, LogLevel.INFO);
+      otel.traces.endSpan(backdoorSpan, { attributes: { installed } });
     }
 
+    otel.traces.endSpan(passSpan, {
+      attributes: { servers: servers.length, rooted, threads: totalThreads },
+    });
     firstPass = false;
     await ns.sleep(interval);
   }
@@ -260,6 +297,28 @@ async function installBackdoors(ns: NS, paths: Map<string, string[]>, log: ILogg
   }
 
   return installed;
+}
+
+/**
+ * Copy `scripts` (all of home's .js files) to every host, overwriting whatever's
+ * there so the fleet always runs the latest code. Per-host try/catch so one bad
+ * server can't abort the pass. Returns the number of hosts that copied cleanly.
+ */
+function syncScripts(ns: NS, hosts: string[], scripts: string[], log: ILogger): number {
+  if (scripts.length === 0) return 0;
+  let synced = 0;
+  for (const host of hosts) {
+    try {
+      if (ns.scp(scripts, host, "home")) {
+        synced++;
+      } else {
+        log.log(`${host}: script sync (scp) returned false.`, LogLevel.WARNING);
+      }
+    } catch (err) {
+      log.log(`${host}: script sync failed: ${String(err)}`, LogLevel.WARNING);
+    }
+  }
+  return synced;
 }
 
 /** Open as many ports as we have programs for, then NUKE if that's enough. */
@@ -428,7 +487,6 @@ function deployHost(
   host: string,
   hostPlan: Map<string, number>,
   force: boolean,
-  deployFiles: string[],
   log: ILogger,
 ): number {
   const running = ns.ps(host).filter((p) => p.filename === WORKER);
@@ -442,19 +500,15 @@ function deployHost(
     return 0;
   }
 
-  // Clear existing workers, then (re)launch the planned set.
+  // Clear existing workers, then (re)launch the planned set. The script-sync step
+  // earlier this pass already pushed the worker AND its shared libraries here; if
+  // that failed (worker missing), skip rather than exec a script whose imports
+  // won't resolve.
   for (const p of running) ns.kill(p.pid);
 
-  // Push the worker AND its shared libraries (overwriting any stale copies). The
-  // worker imports shared/*, so those files must exist on the host or its imports
-  // fail to resolve. `home` already has them all.
-  if (host !== "home" && hostPlan.size > 0) {
-    const copied = ns.scp(deployFiles, host, "home");
-    log.log(`${host}: scp [${deployFiles.join(", ")}] -> ${copied}.`, LogLevel.DEBUG);
-    if (!copied) {
-      log.log(`${host}: scp FAILED — cannot deploy workers.`, LogLevel.WARNING);
-      return 0;
-    }
+  if (host !== "home" && hostPlan.size > 0 && !ns.fileExists(WORKER, host)) {
+    log.log(`${host}: ${WORKER} missing (script sync failed?) — skipping deploy.`, LogLevel.WARNING);
+    return 0;
   }
 
   let launched = 0;

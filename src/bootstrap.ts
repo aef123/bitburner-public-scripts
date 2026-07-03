@@ -1,5 +1,6 @@
 import { NS } from "../NetScriptDefinitions";
-import { ILogger, LogLevel, TelemetryLogger } from "shared/logger";
+import { ILogger, LogLevel } from "shared/logger";
+import { OtlpLogger } from "shared/otlpTelemetry";
 
 /**
  * Post-augmentation bootstrap. Run this on `home` right after installing
@@ -10,7 +11,8 @@ import { ILogger, LogLevel, TelemetryLogger } from "shared/logger";
  * What it does:
  *   1. Launches solve-contracts.js (contract income) — if not already running.
  *   2. Launches auto-hack.js (hacking income + rooting) — if not already running.
- *   3. Loops forever on two independent jobs until both are complete, then exits:
+ *   3. Launches metric-scraper.js (user-space OTLP metrics) — if not already running.
+ *   4. Loops forever on two independent jobs until both are complete, then exits:
  *        - TRAINING, in strict priority order, each to `--target` (default 50):
  *            a. Hacking  @ Rothman University, Sector-12
  *            b. Str/Def/Dex/Agi @ Powerhouse Gym, Sector-12
@@ -100,7 +102,7 @@ export async function main(ns: NS): Promise<void> {
   const target = flags.target as number;
   const interval = flags.interval as number;
 
-  const log: ILogger = new TelemetryLogger(ns);
+  const log: ILogger = new OtlpLogger(ns);
 
   // Feature-detect Singularity (SF-4) — every action here needs it.
   try {
@@ -110,17 +112,18 @@ export async function main(ns: NS): Promise<void> {
     return;
   }
 
-  // 1) & 2) Kick off income. Both are idempotent — skipped if already running.
+  // 1)–3) Kick off income + telemetry. All idempotent — skipped if already running.
   launch(ns, "solve-contracts.js", log);
   launch(ns, "auto-hack.js", log);
+  launch(ns, "metric-scraper.js", log);
 
   log.log(`bootstrap started — training every stat to ${target}, buying programs as money allows.`, LogLevel.INFO);
 
   const state: State = { lastAction: "" };
   let trainingDone = false;
 
-  // 3) Loop on training + buying until both are finished, then exit so bootstrap
-  //    stops holding RAM (solve-contracts and auto-hack keep running).
+  // 4) Loop on training + buying until both are finished, then exit so bootstrap
+  //    stops holding RAM (solve-contracts, auto-hack and metric-scraper keep running).
   while (true) {
     // Purchasing runs every pass, in parallel with training.
     doPurchases(ns, log);

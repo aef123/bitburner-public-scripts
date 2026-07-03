@@ -25,42 +25,9 @@ export class NullLogger implements ILogger
     }
 }
 
-export class TelemetryLogger implements ILogger {
-    private ns: NS;
-
-    constructor(ns: NS) {
-        this.ns = ns;     
-    }    
-
-    log(message: string, level: LogLevel = LogLevel.INFO): boolean 
-    {
-        switch (level){
-            case LogLevel.ERROR:
-                this.ns.telemetry.logs.error(message);
-                break;
-            case LogLevel.WARNING:
-                this.ns.telemetry.logs.warn(message);
-                break;
-            case LogLevel.INFO:
-                this.ns.telemetry.logs.info(message);
-                break;                
-            case LogLevel.VERBOSE:
-                this.ns.telemetry.logs.debug(message);
-                break;
-            case LogLevel.DEBUG:
-                this.ns.telemetry.logs.debug(message);
-                break;
-            case LogLevel.GLOBAL:
-                this.ns.telemetry.logs.info(message);
-                break;
-            default:
-                this.ns.telemetry.logs.debug(`Invalid log level: ${level}`);
-                return false;
-        }
-
-        return true;
-    }
-}
+// NOTE: the engine-backed TelemetryLogger (ns.telemetry) is gone — stock Bitburner
+// has no ns.telemetry. Use OtlpLogger from shared/otlpTelemetry instead: it is a
+// drop-in ILogger that ships logs to your OTLP collector from pure user-space.
 
 export class Logger implements ILogger {
     private ns: NS;
