@@ -14,10 +14,15 @@ import { batchRam, BatchThreads, computeBatchThreads, MIN_HACK_FRACTION, WorkerR
  *      appear in the scan) and roots everything it can.
  *   2. Syncs every home .js to every rooted server so controllers and workers
  *      are always fresh.
- *   3. Assigns batchers: one batch-controller.js per host, one UNIQUE target
- *      per controller (two batchers on one target desync each other). Existing
- *      healthy controllers are left alone — killing one throws away its prep
- *      work — so assignment is sticky; only idle hosts get new targets.
+ *   3. Assigns batchers: one UNIQUE target per controller (two batchers on
+ *      one target desync each other), and as many controllers per host as its
+ *      RAM earns from — each granted an explicit --budget. A host's first
+ *      controller may run degraded on a small host, but additional targets
+ *      are only stacked when the leftover RAM fits the target's full-fraction
+ *      batch at ≥ --depth concurrent cycles (near-constant payouts, not a
+ *      sliver that completes once per weaken time). Existing healthy
+ *      controllers are left alone — killing one throws away its prep work —
+ *      so assignment is sticky; only leftover RAM gets new targets.
  *   4. Buys cloud servers when there's money: sized to fit a controller plus
  *      --depth concurrent batches against the best unassigned target, plus
  *      --headroom to spare, rounded up to the next power of 2 — and no bigger.
@@ -33,7 +38,9 @@ import { batchRam, BatchThreads, computeBatchThreads, MIN_HACK_FRACTION, WorkerR
  *   --homeMaxPct 0.75     never let the home batcher push past this fraction
  *   --hackFraction 0.25   money fraction each batch steals (passed to controllers)
  *   --gap 200             ms between op finishes (passed to controllers)
- *   --depth 16            concurrent batches a purchased server should fit
+ *   --depth 16            concurrent batches a purchased server should fit;
+ *                         also the minimum full-fraction depth required to
+ *                         stack an extra target onto a host
  *   --headroom 0.2        extra RAM fraction on top when sizing purchases
  *   --spendFraction 0.5   buy/upgrade only when cost ≤ this fraction of cash
  *   --prefix batch        purchased server name prefix
@@ -167,7 +174,7 @@ export async function main(ns: NS): Promise<void> {
     for (const a of assignments) {
       if (!a.redeploy) continue;
       try {
-        deployController(ns, a.host, a.target, cfg, log);
+        deployController(ns, a.host, a.target, a.budget, cfg, log);
         deployed++;
       } catch (err) {
         log.log(`deploy failed on ${a.host}: ${String(err)}`, LogLevel.ERROR);
@@ -295,6 +302,8 @@ function estimateBatchThreads(ns: NS, target: string, fraction: number): BatchTh
 interface Assignment {
   host: string;
   target: string;
+  /** RAM (GB) this controller's workers may occupy on the host. */
+  budget: number;
   /** True if the controller needs to be (re)launched this pass. */
   redeploy: boolean;
 }
@@ -314,14 +323,19 @@ interface TargetPlan {
 }
 
 /**
- * Decide which host batches which target. Sticky first: hosts already running
- * a controller on a still-valid, un-duplicated target keep it (killing a
- * controller wastes its prep). Then each idle host, biggest first, takes the
- * unclaimed target with the best ACHIEVABLE $/sec on that host — money per
- * batch times the batch depth the host's RAM sustains, over the cycle time.
- * That's what keeps a high-security, high-value target off a small host: with
- * little RAM it gets few threads and few concurrent cycles there, so a cheaper,
- * faster target scores higher for that host.
+ * Decide which controllers run where. A host can run SEVERAL controllers, one
+ * target each, each with an explicit RAM budget — so a big host (looking at
+ * you, home) is filled with as many targets as its RAM earns from, instead of
+ * capping out at one target's saturation point.
+ *
+ * Sticky first: controllers already running on a still-valid, un-duplicated
+ * target keep their slot and budget (killing one wastes its prep — and a
+ * prepping controller's RAM usage is bursty, so budgets, not live usage, are
+ * what's subtracted). Then every host's REMAINING RAM is filled: repeatedly
+ * grant the unclaimed target with the best achievable $/sec a budget equal to
+ * the RAM it can actually use there (batch RAM × depth, capped at the
+ * pipeline's timing limit — beyond that more RAM earns nothing and the next
+ * target gets a slot instead).
  */
 function planAssignments(
   ns: NS,
@@ -336,63 +350,92 @@ function planAssignments(
   const validTargets = new Set(targets);
   const assignments: Assignment[] = [];
   const claimed = new Set<string>();
-  const idleHosts: { host: string; usable: number }[] = [];
 
-  const hosts = servers.filter((h) => ns.hasRootAccess(h) && ns.getServerMaxRam(h) > 0);
-  for (const host of hosts) {
-    const running = ns.ps(host).filter((p) => p.filename === CONTROLLER);
-    const current = running.length > 0 ? String(running[0].args[0]) : null;
-
-    if (!forceRedeploy && current && validTargets.has(current) && !claimed.has(current)) {
-      claimed.add(current);
-      assignments.push({ host, target: current, redeploy: false });
-      continue;
-    }
-
-    // Idle, stale (dup/invalid target), or force-redeploy: measure what's
-    // usable. Our own batch scripts are reclaimable (a redeploy kills them);
-    // other scripts' RAM is not. Home also keeps its reserve — the same one
-    // deployController passes to the controller.
-    const maxRam = ns.getServerMaxRam(host);
-    const otherUsed = Math.max(0, ns.getServerUsedRam(host) - ramUsedByBatchScripts(ns, host, rams, controllerRam));
-    const reserve = host === "home" ? Math.max(cfg.homeReserve, (1 - cfg.homeMaxPct) * maxRam) : 0;
-    const usable = maxRam - reserve - otherUsed - controllerRam;
-    if (usable > 0) idleHosts.push({ host, usable });
-  }
-
-  // Each idle host, biggest first, takes the unclaimed target it can earn the
-  // most from given its RAM.
   const plans = new Map<string, TargetPlan>();
   for (const target of targets) {
     const plan = buildTargetPlan(ns, target, rams, cfg);
     if (plan) plans.set(target, plan);
   }
-  idleHosts.sort((a, b) => b.usable - a.usable);
-  for (const { host, usable } of idleHosts) {
-    let bestTarget: string | null = null;
-    let bestRate = 0;
-    for (const target of targets) {
-      if (claimed.has(target)) continue;
-      const plan = plans.get(target);
-      if (!plan) continue;
-      const rate = achievableRate(plan, usable);
-      if (rate > bestRate) {
-        bestRate = rate;
-        bestTarget = target;
+
+  const fillable: { host: string; remaining: number }[] = [];
+  const hosts = servers.filter((h) => ns.hasRootAccess(h) && ns.getServerMaxRam(h) > 0);
+  for (const host of hosts) {
+    const maxRam = ns.getServerMaxRam(host);
+    const otherUsed = Math.max(0, ns.getServerUsedRam(host) - ramUsedByBatchScripts(ns, host, rams, controllerRam));
+    const reserve = host === "home" ? Math.max(cfg.homeReserve, (1 - cfg.homeMaxPct) * maxRam) : 0;
+    let remaining = maxRam - reserve - otherUsed;
+
+    // Sticky: keep healthy controllers and subtract their granted budgets.
+    // Stale ones (dup/invalid target, unparseable budget, force-redeploy) are
+    // killed along with their workers so the RAM counts as free again.
+    for (const p of ns.ps(host).filter((proc) => proc.filename === CONTROLLER)) {
+      const target = String(p.args[0]);
+      const budget = parseBudget(p.args);
+      if (!forceRedeploy && budget !== null && validTargets.has(target) && !claimed.has(target)) {
+        claimed.add(target);
+        assignments.push({ host, target, budget, redeploy: false });
+        remaining -= budget + controllerRam;
+      } else {
+        killTargetScripts(ns, host, p.pid, target);
+        log.log(`${host}: retired stale controller for ${target}.`, LogLevel.VERBOSE);
       }
     }
-    if (bestTarget) {
+    if (remaining > controllerRam) fillable.push({ host, remaining });
+  }
+
+  // Fill leftover RAM, biggest pool first. A host's FIRST controller may run
+  // degraded (small hosts should still batch something), but an ADDITIONAL
+  // target is only stacked when the leftover fits the target's FULL-fraction
+  // batch at ≥ --depth concurrency — enough parallel cycles to pay out
+  // near-constantly, not a sliver that completes once per weaken time.
+  const hasController = new Set(assignments.map((a) => a.host));
+  fillable.sort((a, b) => b.remaining - a.remaining);
+  for (const f of fillable) {
+    while (f.remaining > controllerRam && claimed.size < targets.length) {
+      const stacking = hasController.has(f.host);
+      let bestTarget: string | null = null;
+      let best: { rate: number; budget: number } | null = null;
+      for (const target of targets) {
+        if (claimed.has(target)) continue;
+        const plan = plans.get(target);
+        if (!plan) continue;
+        const alloc = stacking
+          ? fullAllocation(plan, f.remaining - controllerRam, cfg.depth)
+          : bestAllocation(plan, f.remaining - controllerRam);
+        if (alloc && (!best || alloc.rate > best.rate)) {
+          best = alloc;
+          bestTarget = target;
+        }
+      }
+      if (!bestTarget || !best) break;
       claimed.add(bestTarget);
-      assignments.push({ host, target: bestTarget, redeploy: true });
+      hasController.add(f.host);
+      assignments.push({ host: f.host, target: bestTarget, budget: best.budget, redeploy: true });
+      f.remaining -= best.budget + controllerRam;
       log.log(
-        `${host} (${ns.format.ram(usable)}) → ${bestTarget} at ~$${ns.format.number(bestRate)}/s estimated.`,
+        `${f.host} → ${bestTarget}: budget ${ns.format.ram(best.budget)}, ~$${ns.format.number(best.rate)}/s estimated ` +
+          `(${ns.format.ram(Math.max(0, f.remaining))} left).`,
         LogLevel.VERBOSE,
       );
-    } else {
-      log.log(`${host}: no unclaimed target fits its ${ns.format.ram(usable)} — idle this pass.`, LogLevel.DEBUG);
     }
   }
   return assignments;
+}
+
+/** The --budget value a running controller was launched with, or null. */
+function parseBudget(args: (string | number | boolean)[]): number | null {
+  const i = args.indexOf("--budget");
+  if (i === -1 || i + 1 >= args.length) return null;
+  const budget = Number(args[i + 1]);
+  return Number.isFinite(budget) && budget > 0 ? budget : null;
+}
+
+/** Kill a controller and the workers it launched (identified by target arg). */
+function killTargetScripts(ns: NS, host: string, controllerPid: number, target: string): void {
+  ns.kill(controllerPid);
+  for (const p of ns.ps(host)) {
+    if (WORKERS.includes(p.filename) && String(p.args[0]) === target) ns.kill(p.pid);
+  }
 }
 
 /**
@@ -426,20 +469,41 @@ function buildTargetPlan(ns: NS, target: string, rams: WorkerRams, cfg: Config):
   return { target, weakenTime, maxDepth: Math.max(1, Math.floor(weakenTime / (4 * cfg.gap))), rungs };
 }
 
+interface Allocation {
+  /** Estimated $/sec from this target with the granted budget. */
+  rate: number;
+  /** RAM the controller's workers can actually use (batch RAM × depth). */
+  budget: number;
+}
+
 /**
- * $/sec a host with `usable` RAM can pull from this target, mirroring what the
- * controller will actually do: take the largest fraction rung that fits (the
- * cycle's needed RAM is set by the target, not stretched to the host), then
- * count how many of those full cycles the leftover RAM can overlap. Money per
- * batch × depth ÷ cycle time. Rungs are already in descending-fraction order.
+ * What a host's FIRST controller can pull from this target with `usable` RAM,
+ * mirroring what the controller will actually do: take the largest fraction
+ * rung that fits (the cycle's needed RAM is set by the target, not stretched
+ * to the host), then count how many of those full cycles the leftover RAM can
+ * overlap. Rungs are in descending-fraction order. Degraded fractions and
+ * depth 1 are allowed — a small host should still batch something.
  */
-function achievableRate(plan: TargetPlan, usable: number): number {
+function bestAllocation(plan: TargetPlan, usable: number): Allocation | null {
   for (const rung of plan.rungs) {
     if (rung.ram > usable) continue;
     const depth = Math.min(Math.floor(usable / rung.ram), plan.maxDepth);
-    return (rung.moneyPerBatch * depth) / (plan.weakenTime / 1000);
+    return { rate: (rung.moneyPerBatch * depth) / (plan.weakenTime / 1000), budget: rung.ram * depth };
   }
-  return 0;
+  return null;
+}
+
+/**
+ * Allocation for STACKING an additional target onto a host: only the
+ * full-fraction batch counts (rungs[0]), and only when it fits at least
+ * `minDepth` concurrent cycles — the bar for "this slot pays out near-
+ * constantly". Returns null when the leftover RAM doesn't clear that bar.
+ */
+function fullAllocation(plan: TargetPlan, usable: number, minDepth: number): Allocation | null {
+  const rung = plan.rungs[0];
+  const depth = Math.min(Math.floor(usable / rung.ram), plan.maxDepth);
+  if (depth < Math.min(minDepth, plan.maxDepth)) return null;
+  return { rate: (rung.moneyPerBatch * depth) / (plan.weakenTime / 1000), budget: rung.ram * depth };
 }
 
 /** RAM on `host` currently used by our own batch scripts (reclaimable on redeploy). */
@@ -454,12 +518,12 @@ function ramUsedByBatchScripts(ns: NS, host: string, rams: WorkerRams, controlle
   return used;
 }
 
-/** Kill any batch scripts on the host and launch a fresh controller for `target`. */
-function deployController(ns: NS, host: string, target: string, cfg: Config, log: ILogger): void {
-  for (const p of ns.ps(host)) {
-    if (p.filename === CONTROLLER || WORKERS.includes(p.filename)) ns.kill(p.pid);
-  }
-
+/**
+ * Launch a controller for one assignment. Stale controllers were already
+ * killed during planning — no killing here, since a host may be running
+ * several healthy sibling controllers that must survive.
+ */
+function deployController(ns: NS, host: string, target: string, budget: number, cfg: Config, log: ILogger): void {
   const reserve =
     host === "home" ? Math.max(cfg.homeReserve, (1 - cfg.homeMaxPct) * ns.getServerMaxRam(host)) : 0;
   const pid = ns.exec(
@@ -473,13 +537,15 @@ function deployController(ns: NS, host: string, target: string, cfg: Config, log
     cfg.gap,
     "--reserve",
     reserve,
+    "--budget",
+    budget,
     "--logLevel",
     cfg.logLevel,
   );
   if (pid === 0) {
     log.log(`${host}: failed to launch controller for ${target}.`, LogLevel.WARNING);
   } else {
-    log.log(`${host}: batching ${target} (pid ${pid}).`, LogLevel.INFO);
+    log.log(`${host}: batching ${target} with ${ns.format.ram(budget)} budget (pid ${pid}).`, LogLevel.INFO);
   }
 }
 

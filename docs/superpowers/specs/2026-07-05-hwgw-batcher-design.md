@@ -47,15 +47,20 @@ Reconciliation loop every `--interval` (default 10 s), mirroring `auto-hack.js`'
 3. **Pick targets**: rooted, has money, hacking level met; scored by
    `maxMoney * hackChance / weakenTime` (uses `ns.formulas.hacking` at min-security when
    Formulas.exe is present, live values otherwise).
-4. **Assign one controller per host, one *unique* target per controller** — two controllers
-   batching the same target would desync each other. Each idle host (biggest first) takes the
-   unclaimed target with the best *achievable* $/sec **on that host**: money per batch
-   (`maxMoney × fraction × hackChance`) times the batch depth the host's RAM sustains, over
-   the cycle time, evaluated across the same fraction ladder the controller self-sizes with.
-   This keeps high-security, high-value targets off small hosts — with little RAM they get few
-   threads and few concurrent cycles there, so a cheaper, faster target scores higher. Home
-   participates, minus `--homeReserve` GB and capped at `--homeMaxPct`. Hosts that can't earn
-   from any unclaimed target sit idle.
+4. **Assign one *unique* target per controller, as many controllers per host as its RAM
+   earns from** — two controllers batching the same target would desync each other, but a
+   big host caps out at one target's saturation point (batch RAM × timing-limited depth), so
+   leftover RAM gets additional targets. Each controller is granted an explicit `--budget`
+   (RAM its workers may occupy, enforced per-controller by matching workers' target arg), so
+   siblings on one host never fight over free RAM — and budgets, not live usage, drive
+   planning, so a controller that's mid-prep (bursty RAM usage) keeps its allocation.
+   Targets are picked by best *achievable* $/sec with the available RAM: money per batch
+   (`maxMoney × fraction × hackChance`) times sustainable depth, over the cycle time. This
+   keeps high-security, high-value targets off small hosts. A host's FIRST controller may
+   run a degraded fraction (small hosts should batch something), but an ADDITIONAL target is
+   stacked only when leftover RAM fits that target's **full-fraction batch at ≥ `--depth`
+   concurrent cycles** — the slot must pay out near-constantly, not complete once per weaken
+   time. Home participates, minus `--homeReserve` GB and capped at `--homeMaxPct`.
 5. **Reconcile**: a host already running a controller on its assigned target is left alone;
    otherwise controllers there are killed and relaunched.
 6. **Purchase cloud servers** when there's money:

@@ -36,11 +36,18 @@ import {
  *   4. GUARD: if the target drifts out of spec (level-ups changing the thread
  *      math, timing jitter), stop, let in-flight ops drain, re-prep, re-size.
  *
+ * Several controllers can share one host (the manager stacks them on big
+ * hosts, one target each). Each gets a --budget: the RAM it may occupy with
+ * its own workers. A controller identifies its workers by their target arg,
+ * so budgets are enforced per-controller without any coordination.
+ *
  * Flags:
  *   --hackFraction 0.25  money fraction each batch steals
  *   --gap 200            ms between op finishes (batch spacing = 4·gap)
  *   --reserve 0          GB of this host's RAM to leave untouched (manager
  *                        sets this on home so other scripts keep room)
+ *   --budget 0           GB of RAM this controller's workers may occupy
+ *                        (0 = no cap beyond the host's free RAM)
  *   --logLevel 2         0=ERROR 1=WARNING 2=INFO 3=VERBOSE 4=DEBUG
  */
 
@@ -62,11 +69,13 @@ export async function main(ns: NS): Promise<void> {
     ["hackFraction", 0.25],
     ["gap", 200],
     ["reserve", 0],
+    ["budget", 0],
     ["logLevel", LogLevel.INFO],
   ]);
   const hackFraction = flags.hackFraction as number;
   const gap = flags.gap as number;
   const reserve = flags.reserve as number;
+  const budget = flags.budget as number;
   const target = (flags._ as string[])[0];
   const log: ILogger = new OtlpLogger(ns, { level: flags.logLevel as number });
 
@@ -90,16 +99,17 @@ export async function main(ns: NS): Promise<void> {
   }
 
   log.log(
-    `▶ batching ${target} on ${ns.getHostname()} — fraction ${hackFraction}, gap ${gap}ms, reserve ${reserve} GB`,
+    `▶ batching ${target} on ${ns.getHostname()} — fraction ${hackFraction}, gap ${gap}ms, ` +
+      `reserve ${reserve} GB, budget ${budget > 0 ? ns.format.ram(budget) : "uncapped"}`,
     LogLevel.INFO,
   );
 
   // Outer loop: prep → size → pipeline until desync → drain → repeat. Sizing is
   // redone after every re-prep because level-ups change the thread math.
   while (true) {
-    await prep(ns, target, rams, reserve, log);
+    await prep(ns, target, rams, reserve, budget, log);
 
-    const threads = sizeBatch(ns, target, hackFraction, rams, reserve);
+    const threads = sizeBatch(ns, target, hackFraction, rams, reserve, budget);
     if (!threads) {
       log.log(
         `${ns.getHostname()} can't fit even a minimal batch against ${target} — exiting so the manager reassigns.`,
@@ -108,14 +118,14 @@ export async function main(ns: NS): Promise<void> {
       return;
     }
     const perBatch = batchRam(threads, rams);
-    const depth = Math.floor(freeRam(ns, reserve) / perBatch);
+    const depth = Math.floor(freeRam(ns, target, rams, reserve, budget) / perBatch);
     log.log(
       `batch plan for ${target}: H ${threads.hack} / W1 ${threads.weaken1} / G ${threads.grow} / W2 ${threads.weaken2}` +
         ` — ${ns.format.ram(perBatch)}/batch, skims ${ns.format.percent(threads.fraction)}, ~${depth} concurrent`,
       LogLevel.INFO,
     );
 
-    const lastAnchor = await pipeline(ns, target, threads, rams, gap, reserve, log);
+    const lastAnchor = await pipeline(ns, target, threads, rams, gap, reserve, budget, log);
 
     // pipeline() only returns on desync: let everything in flight land, then
     // re-prep. The last batch's window ends at lastAnchor + 2·gap (its weaken2),
@@ -128,10 +138,26 @@ export async function main(ns: NS): Promise<void> {
   }
 }
 
-/** RAM this controller may still claim on its host. */
-function freeRam(ns: NS, reserve: number): number {
+/**
+ * RAM this controller may still claim: the host's free RAM (minus reserve),
+ * further capped by this controller's --budget minus what its OWN workers
+ * already occupy. Workers are recognized by their target arg, so several
+ * controllers on one host each stay inside their own allocation without
+ * coordinating.
+ */
+function freeRam(ns: NS, target: string, rams: WorkerRams, reserve: number, budget: number): number {
   const host = ns.getHostname();
-  return Math.max(0, ns.getServerMaxRam(host) - ns.getServerUsedRam(host) - reserve);
+  const hostFree = ns.getServerMaxRam(host) - ns.getServerUsedRam(host) - reserve;
+  if (budget <= 0) return Math.max(0, hostFree);
+
+  let mine = 0;
+  for (const p of ns.ps(host)) {
+    if (String(p.args[0]) !== target) continue;
+    if (p.filename === HACK_WORKER) mine += p.threads * rams.hack;
+    else if (p.filename === GROW_WORKER) mine += p.threads * rams.grow;
+    else if (p.filename === WEAKEN_WORKER) mine += p.threads * rams.weaken;
+  }
+  return Math.max(0, Math.min(hostFree, budget - mine));
 }
 
 /**
@@ -140,7 +166,14 @@ function freeRam(ns: NS, reserve: number): number {
  * rounds launch a paired weaken sized to cancel the grow's security, so
  * security never runs away during prep.
  */
-async function prep(ns: NS, target: string, rams: WorkerRams, reserve: number, log: ILogger): Promise<void> {
+async function prep(
+  ns: NS,
+  target: string,
+  rams: WorkerRams,
+  reserve: number,
+  budget: number,
+  log: ILogger,
+): Promise<void> {
   const minSec = ns.getServerMinSecurityLevel(target);
   const maxMoney = ns.getServerMaxMoney(target);
   let round = 0;
@@ -162,7 +195,7 @@ async function prep(ns: NS, target: string, rams: WorkerRams, reserve: number, l
     }
 
     round++;
-    const free = freeRam(ns, reserve);
+    const free = freeRam(ns, target, rams, reserve, budget);
 
     if (sec > minSec + 0.01) {
       const need = Math.ceil((sec - minSec) / WEAKEN_SEC_PER_THREAD);
@@ -207,12 +240,19 @@ async function prep(ns: NS, target: string, rams: WorkerRams, reserve: number, l
  * halved until one fits. Null if even MIN_HACK_FRACTION doesn't fit.
  * Call right after prep so the analyze numbers are accurate.
  */
-function sizeBatch(ns: NS, target: string, fraction: number, rams: WorkerRams, reserve: number): BatchThreads | null {
-  const budget = freeRam(ns, reserve);
+function sizeBatch(
+  ns: NS,
+  target: string,
+  fraction: number,
+  rams: WorkerRams,
+  reserve: number,
+  budget: number,
+): BatchThreads | null {
+  const available = freeRam(ns, target, rams, reserve, budget);
   for (let f = fraction; f >= MIN_HACK_FRACTION; f /= 2) {
     const threads = computeBatchThreads(ns, target, f);
     if (!threads) return null;
-    if (batchRam(threads, rams) <= budget) return threads;
+    if (batchRam(threads, rams) <= available) return threads;
   }
   return null;
 }
@@ -238,6 +278,7 @@ async function pipeline(
   rams: WorkerRams,
   gap: number,
   reserve: number,
+  budget: number,
   log: ILogger,
 ): Promise<number> {
   const minSec = ns.getServerMinSecurityLevel(target);
@@ -270,7 +311,7 @@ async function pipeline(
       continue;
     }
 
-    if (freeRam(ns, reserve) >= ramNeeded) {
+    if (freeRam(ns, target, rams, reserve, budget) >= ramNeeded) {
       // The third bound keeps the hack's own padding non-negative when op
       // times get very short (hack lands at anchor − gap, and it can only be
       // delayed to there if that is ≥ now + hackTime).
