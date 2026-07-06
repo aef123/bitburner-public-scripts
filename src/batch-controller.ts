@@ -8,6 +8,7 @@ import {
   batchRam,
   computeBatchThreads,
   GROW_SEC_PER_THREAD,
+  MIN_HACK_FRACTION,
   WEAKEN_SEC_PER_THREAD,
 } from "shared/batchMath";
 
@@ -47,8 +48,6 @@ const WEAKEN_WORKER = "batch-weaken.js";
 const SETTLE_MS = 500;
 /** Security above min that counts as desynced (weaken buffers should hold it near 0). */
 const SEC_TOLERANCE = 3;
-/** Smallest hack fraction worth batching; below this the host is too small. */
-const MIN_FRACTION = 0.005;
 /** Log a stats line every this many launched batches. */
 const STATS_EVERY = 25;
 
@@ -194,7 +193,7 @@ async function prep(ns: NS, target: string, rams: WorkerRams, reserve: number, l
  */
 function sizeBatch(ns: NS, target: string, fraction: number, rams: WorkerRams, reserve: number): BatchThreads | null {
   const budget = freeRam(ns, reserve);
-  for (let f = fraction; f >= MIN_FRACTION; f /= 2) {
+  for (let f = fraction; f >= MIN_HACK_FRACTION; f /= 2) {
     const threads = computeBatchThreads(ns, target, f);
     if (!threads) return null;
     if (batchRam(threads, rams) <= budget) return threads;

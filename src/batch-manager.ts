@@ -2,7 +2,7 @@ import { NS, Server } from "../NetScriptDefinitions";
 import { walkServers } from "shared/serverWalker";
 import { ILogger, LogLevel } from "shared/logger";
 import { OtlpLogger } from "shared/otlpTelemetry";
-import { batchRam, BatchThreads, computeBatchThreads, WorkerRams } from "shared/batchMath";
+import { batchRam, BatchThreads, computeBatchThreads, MIN_HACK_FRACTION, WorkerRams } from "shared/batchMath";
 
 /**
  * HWGW batch manager — run this on home and leave it going:
@@ -45,8 +45,6 @@ import { batchRam, BatchThreads, computeBatchThreads, WorkerRams } from "shared/
 
 const CONTROLLER = "batch-controller.js";
 const WORKERS = ["batch-hack.js", "batch-grow.js", "batch-weaken.js"];
-/** Fraction used to judge whether a host can fit at least a minimal batch. */
-const MIN_VIABLE_FRACTION = 0.05;
 
 interface Config {
   homeReserve: number;
@@ -302,11 +300,28 @@ interface Assignment {
 }
 
 /**
+ * What batching a target can yield, precomputed once per pass so host/target
+ * matching is cheap. `rungs` holds the fraction ladder the controller itself
+ * will walk (full --hackFraction, halved until MIN_HACK_FRACTION), so the
+ * manager predicts exactly what a given host will end up running.
+ */
+interface TargetPlan {
+  target: string;
+  weakenTime: number;
+  /** Most batches that can be in flight at once (one lands every 4·gap). */
+  maxDepth: number;
+  rungs: { ram: number; moneyPerBatch: number }[];
+}
+
+/**
  * Decide which host batches which target. Sticky first: hosts already running
  * a controller on a still-valid, un-duplicated target keep it (killing a
- * controller wastes its prep). Then idle hosts get the best unclaimed targets,
- * biggest host first — but only if the host fits a controller plus at least a
- * minimal batch against that target.
+ * controller wastes its prep). Then each idle host, biggest first, takes the
+ * unclaimed target with the best ACHIEVABLE $/sec on that host — money per
+ * batch times the batch depth the host's RAM sustains, over the cycle time.
+ * That's what keeps a high-security, high-value target off a small host: with
+ * little RAM it gets few threads and few concurrent cycles there, so a cheaper,
+ * faster target scores higher for that host.
  */
 function planAssignments(
   ns: NS,
@@ -345,22 +360,87 @@ function planAssignments(
     if (usable > 0) idleHosts.push({ host, usable });
   }
 
-  // Biggest idle host gets the best unclaimed target it can actually batch.
+  // Each idle host, biggest first, takes the unclaimed target it can earn the
+  // most from given its RAM.
+  const plans = new Map<string, TargetPlan>();
+  for (const target of targets) {
+    const plan = buildTargetPlan(ns, target, rams, cfg);
+    if (plan) plans.set(target, plan);
+  }
   idleHosts.sort((a, b) => b.usable - a.usable);
   for (const { host, usable } of idleHosts) {
+    let bestTarget: string | null = null;
+    let bestRate = 0;
     for (const target of targets) {
       if (claimed.has(target)) continue;
-      const minThreads = estimateBatchThreads(ns, target, MIN_VIABLE_FRACTION);
-      if (!minThreads || batchRam(minThreads, rams) > usable) continue;
-      claimed.add(target);
-      assignments.push({ host, target, redeploy: true });
-      break;
+      const plan = plans.get(target);
+      if (!plan) continue;
+      const rate = achievableRate(plan, usable);
+      if (rate > bestRate) {
+        bestRate = rate;
+        bestTarget = target;
+      }
     }
-    if (!assignments.some((a) => a.host === host)) {
+    if (bestTarget) {
+      claimed.add(bestTarget);
+      assignments.push({ host, target: bestTarget, redeploy: true });
+      log.log(
+        `${host} (${ns.format.ram(usable)}) → ${bestTarget} at ~$${ns.format.number(bestRate)}/s estimated.`,
+        LogLevel.VERBOSE,
+      );
+    } else {
       log.log(`${host}: no unclaimed target fits its ${ns.format.ram(usable)} — idle this pass.`, LogLevel.DEBUG);
     }
   }
   return assignments;
+}
+
+/**
+ * Precompute a target's fraction ladder: batch RAM and expected money per
+ * batch (maxMoney · fraction · hackChance) at each fraction the controller
+ * might settle on. Uses prepped-state Formulas numbers when available, live
+ * analyze values otherwise.
+ */
+function buildTargetPlan(ns: NS, target: string, rams: WorkerRams, cfg: Config): TargetPlan | null {
+  const maxMoney = ns.getServerMaxMoney(target);
+  let weakenTime: number;
+  let chance: number;
+  if (ns.fileExists("Formulas.exe", "home")) {
+    const prepped = preppedCopy(ns, target);
+    const player = ns.getPlayer();
+    weakenTime = ns.formulas.hacking.weakenTime(prepped, player);
+    chance = ns.formulas.hacking.hackChance(prepped, player);
+  } else {
+    weakenTime = ns.getWeakenTime(target);
+    chance = ns.hackAnalyzeChance(target);
+  }
+  if (weakenTime <= 0 || chance <= 0) return null;
+
+  const rungs: TargetPlan["rungs"] = [];
+  for (let f = cfg.hackFraction; f >= MIN_HACK_FRACTION; f /= 2) {
+    const threads = estimateBatchThreads(ns, target, f);
+    if (!threads) break;
+    rungs.push({ ram: batchRam(threads, rams), moneyPerBatch: maxMoney * threads.fraction * chance });
+  }
+  if (rungs.length === 0) return null;
+  return { target, weakenTime, maxDepth: Math.max(1, Math.floor(weakenTime / (4 * cfg.gap))), rungs };
+}
+
+/**
+ * Best $/sec a host with `usable` RAM can pull from this target: for each
+ * fraction rung that fits, money per batch × concurrent batches the RAM
+ * sustains (capped at the pipeline's max depth) ÷ cycle time. A smaller
+ * fraction at greater depth often beats a bigger fraction at depth 1, so all
+ * rungs are checked, mirroring how the controller degrades on small hosts.
+ */
+function achievableRate(plan: TargetPlan, usable: number): number {
+  let best = 0;
+  for (const rung of plan.rungs) {
+    if (rung.ram > usable) continue;
+    const depth = Math.min(Math.floor(usable / rung.ram), plan.maxDepth);
+    best = Math.max(best, (rung.moneyPerBatch * depth) / (plan.weakenTime / 1000));
+  }
+  return best;
 }
 
 /** RAM on `host` currently used by our own batch scripts (reclaimable on redeploy). */

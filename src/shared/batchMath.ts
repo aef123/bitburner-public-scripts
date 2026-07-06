@@ -20,6 +20,8 @@ export const GROW_SEC_PER_THREAD = 0.004;
 export const WEAKEN_SEC_PER_THREAD = 0.05;
 /** Extra grow/weaken threads (fraction) to absorb rounding and small drift. */
 export const GROW_BUFFER = 1.1;
+/** Smallest hack fraction worth batching — below this a host/target pairing is pointless. */
+export const MIN_HACK_FRACTION = 0.005;
 
 /** Thread counts for one HWGW batch, in launch order. */
 export interface BatchThreads {

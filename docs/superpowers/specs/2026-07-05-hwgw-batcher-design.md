@@ -48,9 +48,14 @@ Reconciliation loop every `--interval` (default 10 s), mirroring `auto-hack.js`'
    `maxMoney * hackChance / weakenTime` (uses `ns.formulas.hacking` at min-security when
    Formulas.exe is present, live values otherwise).
 4. **Assign one controller per host, one *unique* target per controller** — two controllers
-   batching the same target would desync each other. Biggest host gets the best target. Home
-   participates, minus `--homeReserve` GB and capped at `--homeMaxPct`. Hosts too small to fit
-   controller + 1 batch are skipped.
+   batching the same target would desync each other. Each idle host (biggest first) takes the
+   unclaimed target with the best *achievable* $/sec **on that host**: money per batch
+   (`maxMoney × fraction × hackChance`) times the batch depth the host's RAM sustains, over
+   the cycle time, evaluated across the same fraction ladder the controller self-sizes with.
+   This keeps high-security, high-value targets off small hosts — with little RAM they get few
+   threads and few concurrent cycles there, so a cheaper, faster target scores higher. Home
+   participates, minus `--homeReserve` GB and capped at `--homeMaxPct`. Hosts that can't earn
+   from any unclaimed target sit idle.
 5. **Reconcile**: a host already running a controller on its assigned target is left alone;
    otherwise controllers there are killed and relaunched.
 6. **Purchase cloud servers** when there's money:
