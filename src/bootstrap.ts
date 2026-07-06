@@ -10,13 +10,18 @@ import { OtlpLogger } from "shared/otlpTelemetry";
  *
  * What it does:
  *   1. Launches solve-contracts.js (contract income) — if not already running.
- *   2. Launches auto-hack.js (hacking income + rooting) — if not already running.
+ *   2. Launches batch-manager.js (HWGW batch hacking + rooting) — if not already running.
  *   3. Launches metric-scraper.js (user-space OTLP metrics) — if not already running.
- *   4. Loops forever on two independent jobs until both are complete, then exits:
+ *   4. Loops forever on two independent jobs:
  *        - TRAINING, in strict priority order, each to `--target` (default 50):
  *            a. Hacking  @ Rothman University, Sector-12
  *            b. Str/Def/Dex/Agi @ Powerhouse Gym, Sector-12
  *            c. Charisma @ ZB Institute of Technology, Volhaven
+ *          Once every stat hits the target, it switches the action slot to
+ *          CRIME: whichever crime has the highest expected $/s
+ *          (money × success chance / time), re-evaluated every pass as your
+ *          stats grow — it only abandons an in-progress crime when a new one
+ *          is at least 10% better, since switching restarts the attempt.
  *        - PURCHASING, in parallel with training: the Tor router, then the
  *          darkweb programs. BruteSSH.exe and FTPCrack.exe are always bought
  *          first (in that order); the rest are bought in any order as money
@@ -25,16 +30,15 @@ import { OtlpLogger } from "shared/otlpTelemetry";
  * You won't have money for all of this up front — that's expected. Travel costs
  * $200k and the darkweb programs cost more, so each action is gated on being
  * affordable and the loop just spins and waits when you're broke. Income from
- * solve-contracts and auto-hack fills the gap soon enough.
+ * solve-contracts and batch-manager fills the gap soon enough.
  *
- * Requires Singularity (Source-File 4) — it drives travel, studying, gym and
- * darkweb purchases through ns.singularity.
+ * Requires Singularity (Source-File 4) — it drives travel, studying, gym,
+ * crime and darkweb purchases through ns.singularity.
  *
  * Note on the action slot: you can only perform ONE player action at a time.
- * auto-hack (with its default --backdoor) also uses that slot to install
- * backdoors. This script re-asserts your training every pass, so while bootstrap
- * runs training effectively takes precedence over backdooring; once bootstrap
- * finishes and exits, auto-hack's backdooring proceeds normally.
+ * Training holds it until every stat reaches the target, then crime holds it
+ * indefinitely — so unlike before, bootstrap keeps running to re-pick the best
+ * crime (kill it if you want the action slot for something else).
  *
  * Usage:
  *   run bootstrap.js                 train everything to 50, buy programs
@@ -50,6 +54,7 @@ type Course = Parameters<NS["singularity"]["universityCourse"]>[1];
 type Gym = Parameters<NS["singularity"]["gymWorkout"]>[0];
 type Stat = Parameters<NS["singularity"]["gymWorkout"]>[1];
 type ProgName = Parameters<NS["singularity"]["purchaseProgram"]>[0];
+type CrimeName = Parameters<NS["singularity"]["commitCrime"]>[0];
 
 const SECTOR12: City = "Sector-12";
 const VOLHAVEN: City = "Volhaven";
@@ -114,32 +119,72 @@ export async function main(ns: NS): Promise<void> {
 
   // 1)–3) Kick off income + telemetry. All idempotent — skipped if already running.
   launch(ns, "solve-contracts.js", log);
-  launch(ns, "auto-hack.js", log);
+  launch(ns, "batch-manager.js", log);
   launch(ns, "metric-scraper.js", log);
 
   log.log(`bootstrap started — training every stat to ${target}, buying programs as money allows.`, LogLevel.INFO);
 
   const state: State = { lastAction: "" };
   let trainingDone = false;
+  let purchasesDone = false;
 
-  // 4) Loop on training + buying until both are finished, then exit so bootstrap
-  //    stops holding RAM (solve-contracts, auto-hack and metric-scraper keep running).
+  // 4) Loop forever: train (then crime) + buy. Purchasing goes quiet once
+  //    everything is owned; the crime job keeps running so the action slot
+  //    always holds the best-EV crime as stats grow.
   while (true) {
-    // Purchasing runs every pass, in parallel with training.
-    doPurchases(ns, log);
+    if (!purchasesDone) {
+      doPurchases(ns, log);
+      purchasesDone = purchasesComplete(ns);
+      if (purchasesDone) log.log("Tor router and all darkweb programs owned — purchasing complete.", LogLevel.INFO);
+    }
 
     if (!trainingDone) {
       trainingDone = trainingStep(ns, log, target, state);
-      if (trainingDone) log.log(`All training complete — hacking, combat and charisma are all >= ${target}.`, LogLevel.INFO);
-    }
-
-    if (trainingDone && purchasesComplete(ns)) {
-      log.log("Bootstrap complete — training done and all programs owned. Exiting.", LogLevel.INFO);
-      return;
+      if (trainingDone) {
+        log.log(`All training complete — hacking, combat and charisma are all >= ${target}. Switching to crime.`, LogLevel.INFO);
+      }
+    } else {
+      crimeStep(ns, log);
     }
 
     await ns.sleep(interval);
   }
+}
+
+/** A crime only beats the current one if it's at least this much better. */
+const CRIME_SWITCH_MARGIN = 1.1;
+
+/** Expected $/s for a crime right now: money × success chance / time. */
+function crimeEv(ns: NS, crime: CrimeName): number {
+  const stats = ns.singularity.getCrimeStats(crime);
+  return (stats.money * ns.singularity.getCrimeChance(crime)) / (stats.time / 1000);
+}
+
+/**
+ * Keep the action slot on the highest-EV crime. Committed crimes repeat on
+ * their own, so this only issues commitCrime when we're not already on the
+ * best one — and it won't abandon an in-progress crime for a marginal upgrade
+ * (switching restarts the attempt), only for a ≥ CRIME_SWITCH_MARGIN one.
+ */
+function crimeStep(ns: NS, log: ILogger): void {
+  let best: CrimeName | null = null;
+  let bestEv = 0;
+  for (const crime of Object.values(ns.enums.CrimeType)) {
+    const ev = crimeEv(ns, crime);
+    if (ev > bestEv) {
+      bestEv = ev;
+      best = crime;
+    }
+  }
+  if (!best) return;
+
+  const work = ns.singularity.getCurrentWork() as { type?: string; crimeType?: CrimeName } | null;
+  const current = work?.type === "CRIME" ? (work.crimeType ?? null) : null;
+  if (current === best) return;
+  if (current && bestEv < crimeEv(ns, current) * CRIME_SWITCH_MARGIN) return;
+
+  ns.singularity.commitCrime(best, false);
+  log.log(`Crime: ${best} (~$${ns.format.number(bestEv)}/s expected).`, LogLevel.INFO);
 }
 
 /** Launch a script on home once — no-op (with a note) if it's already running. */
