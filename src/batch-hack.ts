@@ -1,15 +1,25 @@
 import { NS } from "../NetScriptDefinitions";
 
 /**
- * One-shot HWGW batch worker: hack the target once, padded so it finishes on
- * the batch schedule, then exit. Launched by batch-controller.js — no imports
- * and no logging so the per-thread RAM stays at 1.6 + 0.10 GB.
+ * One-shot HWGW batch worker: hack the target once, self-scheduled to finish
+ * at a caller-chosen instant, then exit.
  *
- * args: [target, additionalMsec, id] — id only makes the args unique per
- * launch (identical script+args can't run twice) and tags it in `ps`.
+ * args: [target, landAt, id]
+ *   landAt — absolute performance.now() time this op should FINISH at
+ *            (0 = just run at natural speed, used by prep).
+ *   id     — makes args unique per launch and tags it in `ps`.
+ *
+ * The worker computes its own additionalMsec here, at invoke: the duration
+ * read and the hack call are adjacent statements in one synchronous block, so
+ * no other op's landing can slip between them and skew the padding. Computing
+ * the padding in the controller instead is race-prone — an op landing between
+ * the controller's time read and this script starting changes the duration.
+ *
+ * No imports and no logging; RAM is 1.6 + 0.10 (hack) + 0.05 (getHackTime).
  */
 export async function main(ns: NS): Promise<void> {
   const target = ns.args[0] as string;
-  const additionalMsec = (ns.args[1] as number) ?? 0;
+  const landAt = (ns.args[1] as number) ?? 0;
+  const additionalMsec = Math.max(0, landAt - performance.now() - ns.getHackTime(target));
   await ns.hack(target, { additionalMsec });
 }

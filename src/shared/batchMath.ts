@@ -40,14 +40,6 @@ export interface WorkerRams {
   weaken: number;
 }
 
-/** additionalMsec padding for each op so finishes land H → W1 → G → W2, `gap` ms apart. */
-export interface BatchOffsets {
-  hack: number;
-  weaken1: number;
-  grow: number;
-  weaken2: number;
-}
-
 /**
  * Thread counts for one batch that skims `fraction` of the target's money.
  * Uses live analyze values, so call it when the target is PREPPED (money at
@@ -78,22 +70,8 @@ export function batchRam(threads: BatchThreads, rams: WorkerRams): number {
   );
 }
 
-/**
- * additionalMsec paddings so all four ops can be launched at the same moment
- * yet finish in order, `gap` ms apart:
- *
- *   hack    finishes at weakenTime − gap
- *   weaken1 finishes at weakenTime
- *   grow    finishes at weakenTime + gap
- *   weaken2 finishes at weakenTime + 2·gap
- *
- * All paddings are non-negative because weaken (4×) > grow (3.2×) > hack (1×).
- */
-export function batchOffsets(hackTime: number, growTime: number, weakenTime: number, gap: number): BatchOffsets {
-  return {
-    hack: Math.max(0, weakenTime - gap - hackTime),
-    weaken1: 0,
-    grow: Math.max(0, weakenTime + gap - growTime),
-    weaken2: 2 * gap,
-  };
-}
+// NOTE: op scheduling is NOT computed here. Workers self-schedule: the
+// controller passes each worker the absolute performance.now() time its op
+// should land, and the worker computes its own additionalMsec at invoke
+// (duration read and call are adjacent statements, so no landing can slip
+// between them and skew the padding). See batch-controller.ts pipeline().

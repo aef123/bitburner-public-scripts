@@ -82,9 +82,16 @@ Launched as `batch-controller.js <target>` on each host. Loop:
    if only one fits, one cycle runs at a time (a single cycle may legitimately use the whole
    host). Only when a host can't fit even one full-fraction batch is the fraction halved
    until one fits — self-sizing, so the manager's estimates don't have to be exact.
-3. **Pipeline**: launch a full batch every `4 × --gap` ms (gap default 200 ms), RAM permitting.
-   Each op gets `additionalMsec` so finishes land at weakenTime −g / +0 / +g / +2g. When RAM is
-   full, wait a gap and retry — depth degrades gracefully on small hosts.
+3. **Pipeline**: schedule batches against a **monotonic landing anchor**. Each batch's four
+   ops are told the absolute time to land (H at anchor−g, W1 at anchor, G at anchor+g, W2 at
+   anchor+2g) and each new anchor is `max(now + weakenTime, lastAnchor + 4g, now + hackTime
+   + g)` — never earlier than 4g after the previous window, even when rising hacking skill
+   shrinks op durations between launches (padding can delay a landing, never hasten it).
+   Launches are paced just-in-time (wait until a batch launched now would land at
+   lastAnchor + 4g) so each batch holds RAM for only ~one weaken time and duration shrinkage
+   becomes launch delay, not accumulating pad. When RAM is full, wait a gap and retry —
+   depth degrades gracefully on small hosts. Hack threads are re-capped against live
+   `hackAnalyze` per launch so rising skill doesn't oversteal past what the grows refill.
 4. **Desync guard**: before each launch, check security ≤ min + tolerance and money ≥ 90% max.
    If out of spec, stop launching, let in-flight ops drain (one weaken time), and re-prep.
    This self-heals drift from missed hacks or level-ups changing thread math.
@@ -97,17 +104,37 @@ keeps them at 1.6 + 0.10/0.15 GB so thread counts stay high.
 
 ## Timing math
 
-With `Tw = weakenTime`, `Tg = growTime`, `Th = hackTime`, gap `g`:
+Op durations differ (`Tw = 4×`, `Tg = 3.2×`, `Th = 1×` hack time) and are FIXED at the moment
+the worker invokes hack/grow/weaken; `additionalMsec` adds pure delay to completion; effects
+apply atomically at landing, in completion-time order (all verified against the game source —
+`NetscriptHelpers.tsx` / `NetscriptFunctions.ts`).
 
-| Op | additionalMsec | Finishes at |
-| --- | --- | --- |
-| hack | `Tw − g − Th` | `Tw − g` |
-| weaken1 | `0` | `Tw` |
-| grow | `Tw + g − Tg` | `Tw + g` |
-| weaken2 | `2g` | `Tw + 2g` |
+**Workers self-schedule.** Each worker receives an absolute `landAt` (performance.now()
+timebase) and computes `additionalMsec = landAt − now − ns.getXTime(target)` itself, at
+invoke. The duration read and the op call are adjacent statements in one synchronous block,
+so no other op's landing can slip between them and skew the padding — computing paddings in
+the controller is race-prone (a landing between the controller's clock read and the worker
+starting changes the actual duration by far more than the gap).
 
-All paddings are non-negative because `Tw > Tg > Th` always (4× / 3.2× / 1× hack time).
-Next batch launches ≥ `4g` later so its hack lands after this batch's weaken2.
+**Landings are anchored monotonically.** Batch ops land at `anchor − g` (H), `anchor` (W1),
+`anchor + g` (G), `anchor + 2g` (W2), with
+
+```
+anchor = max(now + Tw,            // natural: can't land before the op finishes
+             lastAnchor + 4g,     // never inside/before the previous batch's window
+             now + Th + g)        // keeps the hack's own padding non-negative
+```
+
+Durations shrink as hacking skill rises, so a later batch could naturally land *before* an
+earlier one; the `lastAnchor + 4g` bound converts that into extra padding instead. Padding
+can only delay a landing, never hasten one, so windows can never interleave.
+
+**Launches are paced just-in-time**: the controller waits until `now + Tw ≥ lastAnchor + 4g`
+before launching, so batches land back-to-back (4g apart) while each holds RAM for only ~one
+weaken time; duration shrinkage is shed as launch delay rather than accumulating as pad.
+
+**Drain** (on desync) waits `max(Tw + 3g, lastAnchor + 2g − now) + settle` — the second bound
+covers batches whose anchors were pushed past their natural landing times.
 
 ## Error handling
 

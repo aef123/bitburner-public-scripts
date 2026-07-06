@@ -4,7 +4,6 @@ import { OtlpLogger } from "shared/otlpTelemetry";
 import {
   BatchThreads,
   WorkerRams,
-  batchOffsets,
   batchRam,
   computeBatchThreads,
   GROW_SEC_PER_THREAD,
@@ -26,11 +25,16 @@ import {
  *   2. SIZE: compute HWGW threads for --hackFraction. If one batch doesn't fit
  *      this host's RAM, halve the fraction until it does — so the manager's
  *      size estimates never have to be exact.
- *   3. PIPELINE: launch a batch every 4·gap ms while RAM allows. Each op is
- *      padded with additionalMsec so finishes land hack → weaken1 → grow →
- *      weaken2, one gap apart, keeping the target prepped between batches.
- *   4. GUARD: if the target drifts out of spec (missed hacks, level-ups
- *      changing the math), stop, let in-flight ops drain, re-prep, re-size.
+ *   3. PIPELINE: schedule batches against a monotonic landing anchor. Each
+ *      batch's four ops are told an absolute finish time (hack → weaken1 →
+ *      grow → weaken2, one gap apart; the workers pad themselves with
+ *      additionalMsec at invoke), and each new batch's window is anchored
+ *      ≥ 4·gap after the previous batch's — never earlier, even when rising
+ *      hacking skill shrinks op durations between launches. Launches are
+ *      paced just-in-time: wait until a batch started NOW would land 4·gap
+ *      after the previous window, so RAM is held ~one weaken time per batch.
+ *   4. GUARD: if the target drifts out of spec (level-ups changing the thread
+ *      math, timing jitter), stop, let in-flight ops drain, re-prep, re-size.
  *
  * Flags:
  *   --hackFraction 0.25  money fraction each batch steals
@@ -111,10 +115,14 @@ export async function main(ns: NS): Promise<void> {
       LogLevel.INFO,
     );
 
-    await pipeline(ns, target, threads, rams, gap, reserve, log);
+    const lastAnchor = await pipeline(ns, target, threads, rams, gap, reserve, log);
 
-    // pipeline() only returns on desync: let everything in flight land, then re-prep.
-    const drainMs = ns.getWeakenTime(target) + 3 * gap + SETTLE_MS;
+    // pipeline() only returns on desync: let everything in flight land, then
+    // re-prep. The last batch's window ends at lastAnchor + 2·gap (its weaken2),
+    // which can be LATER than now + weakenTime when anchors were pushed out, so
+    // take whichever bound is larger.
+    const drainMs =
+      Math.max(ns.getWeakenTime(target) + 3 * gap, lastAnchor + 2 * gap - performance.now()) + SETTLE_MS;
     log.log(`${target} drifted out of spec — draining ${ns.format.time(drainMs)} then re-prepping.`, LogLevel.WARNING);
     await ns.sleep(drainMs);
   }
@@ -210,8 +218,18 @@ function sizeBatch(ns: NS, target: string, fraction: number, rams: WorkerRams, r
 }
 
 /**
- * Launch batches every 4·gap ms while the target stays in spec and RAM allows.
- * Returns when the target desyncs (caller drains and re-preps).
+ * Launch batches against a monotonic landing anchor while the target stays in
+ * spec and RAM allows. Returns the last batch's anchor when the target
+ * desyncs (the caller uses it to size the drain before re-prepping).
+ *
+ * Each batch's ops land at anchor−gap / anchor / anchor+gap / anchor+2·gap
+ * (H, W1, G, W2). The anchor is monotonic: at least 4·gap after the previous
+ * batch's, no matter how much op durations shrink between launches (padding
+ * can delay a landing, never hasten it) — so windows can never interleave.
+ * Launches are paced just-in-time: we wait until a batch launched NOW would
+ * naturally land at lastAnchor + 4·gap, rather than launching early with a
+ * big pad, so each batch holds RAM for ~one weaken time and any backlog from
+ * shrinking durations is shed as a launch delay instead of accumulating.
  */
 async function pipeline(
   ns: NS,
@@ -221,13 +239,14 @@ async function pipeline(
   gap: number,
   reserve: number,
   log: ILogger,
-): Promise<void> {
+): Promise<number> {
   const minSec = ns.getServerMinSecurityLevel(target);
   const maxMoney = ns.getServerMaxMoney(target);
   const ramNeeded = batchRam(threads, rams);
   // Money legitimately dips to (1−fraction)·max between a batch's hack and
   // grow landing, so only well below that counts as drift.
   const moneyFloor = maxMoney * (1 - threads.fraction) * 0.5;
+  let lastAnchor = 0;
   let id = 0;
   let launched = 0;
 
@@ -240,45 +259,73 @@ async function pipeline(
           `$${ns.format.number(money)} (floor $${ns.format.number(moneyFloor)}) after ${launched} batches.`,
         LogLevel.WARNING,
       );
-      return;
+      return lastAnchor;
     }
 
-    if (freeRam(ns, reserve) >= ramNeeded && launchBatch(ns, target, threads, gap, ++id, log)) {
-      launched++;
-      if (launched % STATS_EVERY === 0) {
-        log.log(
-          `${target}: ${launched} batches launched, ~${ns.format.money(maxMoney * threads.fraction)}/batch, ` +
-            `cycle ${ns.format.time(ns.getWeakenTime(target))}`,
-          LogLevel.INFO,
-        );
-      }
-      await ns.sleep(4 * gap);
-    } else {
-      await ns.sleep(gap); // RAM full (or a launch raced) — retry shortly
+    const now = performance.now();
+    const weakenTime = ns.getWeakenTime(target);
+    const wait = lastAnchor + 4 * gap - (now + weakenTime);
+    if (wait > 0) {
+      await ns.sleep(wait); // too early — a batch launched now would land inside the previous window
+      continue;
     }
+
+    if (freeRam(ns, reserve) >= ramNeeded) {
+      // The third bound keeps the hack's own padding non-negative when op
+      // times get very short (hack lands at anchor − gap, and it can only be
+      // delayed to there if that is ≥ now + hackTime).
+      const anchor = Math.max(now + weakenTime, lastAnchor + 4 * gap, now + ns.getHackTime(target) + gap);
+      if (launchBatch(ns, target, threads, gap, anchor, ++id, log)) {
+        lastAnchor = anchor;
+        launched++;
+        if (launched % STATS_EVERY === 0) {
+          log.log(
+            `${target}: ${launched} batches launched, ~${ns.format.money(maxMoney * threads.fraction)}/batch, ` +
+              `cycle ${ns.format.time(weakenTime)}`,
+            LogLevel.INFO,
+          );
+        }
+        continue; // next iteration's just-in-time wait paces the following launch
+      }
+    }
+    await ns.sleep(gap); // RAM full (or a launch raced) — retry shortly
   }
 }
 
 /**
- * Launch one batch's four workers together, each padded to finish in order.
- * Times are read fresh per batch so new batches track the player's level.
- * If any op fails to launch (RAM race), the batch's earlier ops are killed —
- * a partial batch would desync the target, a missing one just costs time.
+ * Launch one batch's four workers, each told the absolute time its op should
+ * land (the workers compute their own additionalMsec at invoke, which is
+ * immune to duration changes between our clock reads and their start). Hack
+ * threads are re-capped against live hackAnalyze each launch: as skill rises,
+ * per-thread steal grows, and launching the originally-sized count would
+ * oversteal and ratchet money below what the grows refill. If any op fails to
+ * launch (RAM race), the batch's earlier ops are killed — a partial batch
+ * would desync the target, a missing one just costs time.
  */
-function launchBatch(ns: NS, target: string, threads: BatchThreads, gap: number, id: number, log: ILogger): boolean {
-  const offsets = batchOffsets(ns.getHackTime(target), ns.getGrowTime(target), ns.getWeakenTime(target), gap);
+function launchBatch(
+  ns: NS,
+  target: string,
+  threads: BatchThreads,
+  gap: number,
+  anchor: number,
+  id: number,
+  log: ILogger,
+): boolean {
+  const perThread = ns.hackAnalyze(target);
+  const hackThreads =
+    perThread > 0 ? Math.min(threads.hack, Math.max(1, Math.floor(threads.fraction / perThread))) : threads.hack;
   const plan: [string, number, number, string][] = [
-    [HACK_WORKER, threads.hack, offsets.hack, "h"],
-    [WEAKEN_WORKER, threads.weaken1, offsets.weaken1, "w1"],
-    [GROW_WORKER, threads.grow, offsets.grow, "g"],
-    [WEAKEN_WORKER, threads.weaken2, offsets.weaken2, "w2"],
+    [HACK_WORKER, hackThreads, anchor - gap, "h"],
+    [WEAKEN_WORKER, threads.weaken1, anchor, "w1"],
+    [GROW_WORKER, threads.grow, anchor + gap, "g"],
+    [WEAKEN_WORKER, threads.weaken2, anchor + 2 * gap, "w2"],
   ];
 
   const pids: number[] = [];
-  for (const [script, t, additionalMsec, tag] of plan) {
-    const pid = ns.run(script, t, target, additionalMsec, `b${id}-${tag}`);
+  for (const [script, t, landAt, tag] of plan) {
+    const pid = ns.run(script, t, target, landAt, `b${id}-${tag}`);
     if (pid === 0) {
-      for (const p of pids) ns.kill(p);
+      for (const p of pids) ns.kill(p); // killed ops are cancelled cleanly — no partial effects
       log.log(`batch ${id}: ${script} x${t} failed to launch — batch rolled back.`, LogLevel.VERBOSE);
       return false;
     }
