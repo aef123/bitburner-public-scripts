@@ -95,7 +95,7 @@ export async function main(ns: NS): Promise<void> {
   while (true) {
     await prep(ns, target, rams, reserve, log);
 
-    const threads = sizeBatch(ns, target, hackFraction, rams, gap, reserve);
+    const threads = sizeBatch(ns, target, hackFraction, rams, reserve);
     if (!threads) {
       log.log(
         `${ns.getHostname()} can't fit even a minimal batch against ${target} — exiting so the manager reassigns.`,
@@ -189,43 +189,24 @@ async function prep(ns: NS, target: string, rams: WorkerRams, reserve: number, l
 }
 
 /**
- * Pick batch threads that maximize throughput, not batch size: for each rung
- * of the fraction ladder, score fraction × concurrent batches the RAM budget
- * sustains (capped at the pipeline's timing limit of one launch per 4·gap).
- * A batch that hogs all free RAM runs at depth 1 — one completion per weaken
- * time — while half the fraction fits twice as many overlapping batches for
- * the same total skim, with completions landing every 4·gap instead. Ties
- * prefer depth (smoother income, smaller loss when a batch is rolled back).
- * Null if even MIN_HACK_FRACTION doesn't fit. Call right after prep so the
- * analyze numbers are accurate.
+ * The RAM one cycle NEEDS is set by the target, not the host: hack threads for
+ * --hackFraction of max money, grow threads to completely restore it, weaken
+ * threads to completely cancel both. That's the batch — host RAM never
+ * inflates it. Parallelism comes later, in the pipeline loop: if leftover RAM
+ * fits more full-size batches they overlap, otherwise one cycle runs at a
+ * time (which is fine — a single cycle may legitimately use the whole host).
+ * Only when a host can't fit even ONE full-fraction batch is the fraction
+ * halved until one fits. Null if even MIN_HACK_FRACTION doesn't fit.
+ * Call right after prep so the analyze numbers are accurate.
  */
-function sizeBatch(
-  ns: NS,
-  target: string,
-  fraction: number,
-  rams: WorkerRams,
-  gap: number,
-  reserve: number,
-): BatchThreads | null {
+function sizeBatch(ns: NS, target: string, fraction: number, rams: WorkerRams, reserve: number): BatchThreads | null {
   const budget = freeRam(ns, reserve);
-  const maxDepth = Math.max(1, Math.floor(ns.getWeakenTime(target) / (4 * gap)));
-  let best: BatchThreads | null = null;
-  let bestScore = 0;
-  let bestDepth = 0;
   for (let f = fraction; f >= MIN_HACK_FRACTION; f /= 2) {
     const threads = computeBatchThreads(ns, target, f);
     if (!threads) return null;
-    const ram = batchRam(threads, rams);
-    if (ram > budget) continue;
-    const depth = Math.min(Math.floor(budget / ram), maxDepth);
-    const score = threads.fraction * depth;
-    if (score > bestScore * 1.001 || (score > bestScore * 0.999 && depth > bestDepth)) {
-      best = threads;
-      bestScore = score;
-      bestDepth = depth;
-    }
+    if (batchRam(threads, rams) <= budget) return threads;
   }
-  return best;
+  return null;
 }
 
 /**

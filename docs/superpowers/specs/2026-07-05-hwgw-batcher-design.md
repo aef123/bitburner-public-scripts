@@ -75,13 +75,13 @@ Launched as `batch-controller.js <target>` on each host. Loop:
    while money < max, exec paired grow+weaken (weaken sized to cancel the grow); wait each
    round out. Prep uses the same tiny workers, so no extra RAM shapes.
 2. **Size the batch** *after* prep, when `hackAnalyze`/`growthAnalyze` are accurate:
-   hack threads for the chosen fraction of max money, weaken1 to cancel it, grow (×1.1
-   buffer) to restore it, weaken2 (×1.1) to cancel the grow. The fraction is chosen from a
-   ladder (`--hackFraction` default 0.25, halved down to the minimum) to maximize
-   **fraction × concurrent batch depth**, not batch size — a batch that hogs all free RAM
-   runs at depth 1 and completes once per weaken time, while a smaller fraction overlaps
-   many batches for the same total skim with completions every 4·gap. Self-sizing, so the
-   manager's estimates don't have to be exact.
+   hack threads for `--hackFraction` (default 0.25) of max money, weaken1 to completely
+   cancel it, grow (×1.1 buffer) to completely restore it, weaken2 (×1.1) to cancel the
+   grow. That is the RAM a cycle **needs** — set by the target, never inflated to fill the
+   host. Parallelism comes from leftover RAM: if more full-size batches fit, they overlap;
+   if only one fits, one cycle runs at a time (a single cycle may legitimately use the whole
+   host). Only when a host can't fit even one full-fraction batch is the fraction halved
+   until one fits — self-sizing, so the manager's estimates don't have to be exact.
 3. **Pipeline**: launch a full batch every `4 × --gap` ms (gap default 200 ms), RAM permitting.
    Each op gets `additionalMsec` so finishes land at weakenTime −g / +0 / +g / +2g. When RAM is
    full, wait a gap and retry — depth degrades gracefully on small hosts.

@@ -427,20 +427,19 @@ function buildTargetPlan(ns: NS, target: string, rams: WorkerRams, cfg: Config):
 }
 
 /**
- * Best $/sec a host with `usable` RAM can pull from this target: for each
- * fraction rung that fits, money per batch × concurrent batches the RAM
- * sustains (capped at the pipeline's max depth) ÷ cycle time. A smaller
- * fraction at greater depth often beats a bigger fraction at depth 1, so all
- * rungs are checked, mirroring how the controller degrades on small hosts.
+ * $/sec a host with `usable` RAM can pull from this target, mirroring what the
+ * controller will actually do: take the largest fraction rung that fits (the
+ * cycle's needed RAM is set by the target, not stretched to the host), then
+ * count how many of those full cycles the leftover RAM can overlap. Money per
+ * batch × depth ÷ cycle time. Rungs are already in descending-fraction order.
  */
 function achievableRate(plan: TargetPlan, usable: number): number {
-  let best = 0;
   for (const rung of plan.rungs) {
     if (rung.ram > usable) continue;
     const depth = Math.min(Math.floor(usable / rung.ram), plan.maxDepth);
-    best = Math.max(best, (rung.moneyPerBatch * depth) / (plan.weakenTime / 1000));
+    return (rung.moneyPerBatch * depth) / (plan.weakenTime / 1000);
   }
-  return best;
+  return 0;
 }
 
 /** RAM on `host` currently used by our own batch scripts (reclaimable on redeploy). */
