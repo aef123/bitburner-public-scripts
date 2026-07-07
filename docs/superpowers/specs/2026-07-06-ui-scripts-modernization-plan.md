@@ -37,37 +37,69 @@ Rules:
 - The sanctioned API is preferred wherever it covers the need; raw DOM/CSS is used only
   beyond that, kept conservative, and documented as best-effort per game version.
 
-## Feasibility matrix (approved mockups)
+## The shadow-UI pattern
 
-| Mockup | Script-only? | Approach / Alternative |
+The original plan under-reached: it treated "can't restyle the game's page" as the ceiling.
+The stronger tactic is **hide the original, rebuild it, and keep the hidden original
+authoritative**. Three tiers, in order of robustness:
+
+1. **Rebuild on the API (most robust).** For any screen whose data AND actions exist in
+   `ns` — factions/augments (`ns.singularity.getFactionRep`, `purchaseAugmentation`,
+   `workForFaction`…), gang (`ns.gang.*`), travel (`travelToCity`, `goToLocation`) — a
+   replacement page needs no DOM scraping at all. The DOM's only job is hosting our panel
+   and hiding the stock content. The `ns` API is versioned and stable; this tier is LESS
+   brittle than CSS restyling, not more.
+2. **Drive the hidden original.** Where no API exists (page navigation, badges), hide the
+   element with CSS but leave it in the DOM and `.click()` its items programmatically;
+   scrape its state (active page, badge counts) with a MutationObserver. The game keeps
+   full control of behavior; we only re-skin.
+3. **Proxy interactive internals (riskiest).** The terminal input has a stable
+   `#terminal-input` id; the React-controlled-input native-setter trick + dispatched Enter
+   lets a custom panel submit commands, and observing the output list enables command-block
+   presentation. Powerful, but it races the game's renderer — experimental tier.
+
+Safety rules that make hiding acceptable:
+- **Never remove game DOM — only hide it**, via one flag-gated injected stylesheet.
+- **Self-healing:** any script that hides something unhides it in `ns.atExit`; if a nav
+  driver can't find its selectors after a game update, it refuses to hide and logs.
+- **The terminal is never hidden or proxied away** — `run ui/reset.js` must always be
+  typeable. Reset removes every hide-rule, panel, and style in one sweep.
+
+## Feasibility matrix (approved mockups, revised)
+
+| Mockup | Script-only? | Approach |
 | --- | --- | --- |
-| Design tokens + two-font system | **YES** | `ns.ui.setTheme` (41 keys) + `setStyles` (global mono font) + injected CSS: Google-Fonts import, IBM Plex Sans on buttons/tabs/chrome only (a global proportional font would deface the terminal). |
-| 1A shell — icon rail | **PARTIAL** | No API to replace the nav. CSS can slim the drawer and the game already has a collapse option. Full icon rail = source mod. Alternative: collapsed drawer + ⌘K palette (below) covers the same "chrome shrinks" goal. |
-| 1A shell — top bar | **NO** (as specced) | Breadcrumb/topbar is internal layout. Alternative: HUD panel carries money/HP; skip breadcrumbs. |
-| 1A shell — docked HUD | **YES** | Custom fixed-position React panel (`hud.js`), polls `ns.getPlayer()`; money rate from samples; optional CSS hide of the stock overview. |
-| ⌘K palette | **PARTIAL (brittle)** | Custom overlay + `document` keydown listener is easy; *navigation* requires clicking the game's nav DOM nodes (no `ns` API for page routing) — selector-based, breaks on game updates. Ship as best-effort, feature-flagged. |
-| 1A Factions / 1B Augmentations | **PARTIAL** | Can't restyle the real pages surgically. Alternative: read-only faction/augment dashboards in custom panels using `ns.singularity` data (SF-4 present); real pages get token-level restyle only. |
-| 1C Gang | **PARTIAL** | Same story: custom gang dashboard panel from `ns.gang` data; real page keeps stock layout. |
-| 1F Active Scripts | **YES** | Fully rebuildable as a custom panel from `ns.ps`/`getRunningScript` across the fleet — network RAM stacked bar, per-server groups, income/s. |
-| 2A Terminal | **NO** (core) | Command blocks/history panel mean rewriting terminal internals — DOM surgery would fight the game's renderer on every keystroke. Alternatives: CSS polish (fonts, spacing); `ns.ui.clearTerminal`/aliases; right-side "target panel" as a custom panel showing the connected server's known stats. Full version = source mod. |
-| 2B Dashboard | **YES** | Custom full-viewport panel (or `renderPage`) with widget grid from `ns` data. Layout persisted to a text file. `renderPage` is wiped on any navigation, so a floating panel/tail is the durable form. |
-| 2C Script editor | **NO** | Monaco instance/config is internal; no API surface. Alternative: none worth shipping script-side; author in VS Code (this repo already does). |
-| 3A World / 3B City | **PARTIAL** | Can't replace the real pages, but a custom "world panel" with city cards, known-faction info, and `ns.singularity.travelToCity` buttons reproduces the function. Honors the no-undiscovered-info rule by only rendering data `ns` exposes. |
-| 3D/4A Ops workspace | **PARTIAL** | True tiling of game pages = source mod. Alternative that lands most of the value: a **tail-window manager** (`tails.js`) that grids/snaps script tail windows via `ns.ui.moveTail/resizeTail` — presets like "hacking" (batch-manager tail + HUD + active-scripts panel). |
+| Design tokens + two-font system | **YES** (shipped) | `ns.ui.setTheme`/`setStyles` + injected CSS; IBM Plex Sans on chrome only. |
+| 1A shell — icon rail | **YES (tier 2)** | CSS-hide the MUI drawer; render a custom 60px rail; navigation clicks the hidden drawer items; active page + badges scraped from the hidden drawer via MutationObserver. Falls back to unhidden drawer if selectors break. |
+| 1A shell — top bar | **YES (constructed)** | Custom bar: page name from the nav observer, money/HP from `ns.getPlayer()`, ⌘K field. Not a restyle of an existing bar (there isn't one) — pure addition. |
+| 1A shell — docked HUD | **YES** (shipped) | `ui/hud.js`; add current-action card via `singularity.getCurrentWork()`. |
+| ⌘K palette | **YES (tier 2)** | Overlay + `document` keydown; navigation shares the same nav-driver module as the rail — one brittle surface, not two. |
+| 1A Factions / 1B Augmentations | **YES (tier 1)** | Full replacement page in our shell: rep/favor/augment data and purchase/work actions all via `ns.singularity` (SF-4). Purchase queue = `purchaseAugmentation` (queues exactly like the UI). Stock page hidden only while our shell is active. |
+| 1C Gang | **YES (tier 1)** | Full replacement: `ns.gang` covers the member table, task dropdowns, ascension, equipment — every mockup action is an API call. |
+| 1F Active Scripts | **YES (tier 1)** | Pure `ns.ps`/`getRunningScript` fleet walk; network RAM stacked bar; kill/logs buttons via `ns.kill`/`ns.ui.openTail`. |
+| 2A Terminal | **PARTIAL (tier 3)** | History panel (observe commands, pin to file, re-run via native-setter + Enter) and right target panel: solid. Command-block styling: CSS on the stable `#terminal` list gets most of the look. Full custom output renderer: experimental — stock terminal always remains reachable. |
+| 2B Dashboard | **YES (tier 1)** | Widget grid page in our shell; layouts persisted to a file. |
+| 2C Script editor | **PARTIAL** | If the game exposes `window.monaco` (verify at runtime): `defineTheme` + Monaco's built-in quick-open/command palette get the visual refresh. The full explorer/tab shell stays source-mod. You author in VS Code anyway. |
+| 3A World / 3B City | **YES (tier 1)** | Replacement pages: city nodes/stations from known data only, travel via `travelToCity`, location entry via `goToLocation` (both SF-4). |
+| 3D/4A Ops workspace | **PARTIAL↑** | Tiling of OUR replacement pages + tail windows (`ns.ui.moveTail/resizeTail`): yes. Tiling real game pages (two live game screens at once): still source-mod — the game renders one route. |
 
-## What ships in which phase
+Still **source-mod only**: full terminal output renderer (2A core), Monaco explorer/tab
+shell (2C), tiling of native game pages. Everything else is now reachable.
 
-1. **Foundation (this change):** `lib/dom.ts`, `lib/theme.ts`, `apply.js`, `reset.js`,
-   `hud.js`. Tokens, fonts, CSS polish, HUD, full unload path.
-2. **Panels:** `active-scripts.js` (1F), `dashboard.js` (2B), `tails.js` (workspace-lite).
-3. **Singularity panels:** factions/augments and gang dashboards; world/travel panel.
-4. **Best-effort extras (feature-flagged):** ⌘K palette with DOM-click navigation; terminal
-   target panel.
+## What ships in which phase (revised)
 
-Flagged as **source-mod only** (not attempted script-side): terminal command blocks (2A
-core), editor shell (2C), real icon rail / top bar, true page tiling. If those become
-must-haves, the alternative is reviving a game fork — the handoff doc as written targets
-that route.
+1. **Foundation (shipped):** `lib/dom.ts`, `lib/theme.ts`, `apply.js`, `reset.js`, `hud.js`.
+2. **Shell:** `lib/nav.ts` (hidden-drawer driver: find/click/observe — THE tier-2 module,
+   one place to fix on game updates), `shell.js` (icon rail + top bar + page-overlay host
+   with a page registry), ⌘K palette. Drawer hiding is flag-gated and self-healing.
+3. **Replacement pages (tier 1, most robust):** `pages/active-scripts`, `pages/dashboard`,
+   `pages/factions`, `pages/augments`, `pages/gang` — registered into the shell; each also
+   runnable standalone as a floating panel. Singularity pages feature-detect SF-4 and note
+   that their RAM cost scales with SF-4 level.
+4. **World/City pages + workspace:** `pages/world`, `pages/city`; `tails.js` grid manager;
+   workspace presets tiling our pages + tails.
+5. **Terminal (tier 3, experimental, flag-gated):** history/pin panel, target panel,
+   command-block CSS. Monaco theming if `window.monaco` is reachable.
 
 ## Risks / constraints
 
