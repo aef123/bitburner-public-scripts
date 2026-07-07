@@ -54,8 +54,12 @@ export const FONT_MONO = `"JetBrains Mono", "Cascadia Code", monospace`;
 export const STYLE_ID = "afaust-ui-chrome-css";
 /** id of the injected icon-rail stylesheet. */
 export const RAIL_STYLE_ID = "afaust-ui-rail-css";
-/** id of the HUD panel container. */
-export const HUD_ID = "afaust-ui-hud";
+/**
+ * Selects the game's Overview widget (and nothing else): its collapse button
+ * has a stable aria-label, and :has() scopes the draggable container by it —
+ * tail log windows are also .react-draggable, so this is the discriminator.
+ */
+const OVERVIEW = `.react-draggable:has(button[aria-label="expand or collapse character overview"])`;
 /** In-game file where apply.js backs up the player's pre-existing theme. */
 export const BACKUP_FILE = "ui/theme-backup.txt";
 
@@ -131,6 +135,30 @@ export function chromeCss(): string {
   background: ${TOKENS.bgPanel};
   border: 1px solid ${TOKENS.borderCard};
   border-radius: 8px;
+}
+
+/* --- Overview widget, skinned like the (retired) HUD panel: same panel
+       background, hairline border, rounded corners, mono numbers. The game's
+       own Focus button, work info and quick actions all stay — this is CSS
+       over the real component, not a replacement. --- */
+${OVERVIEW} {
+  background: ${TOKENS.bgSidebar} !important;
+  border: 1px solid ${TOKENS.borderDefault} !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4) !important;
+  overflow: hidden;
+}
+${OVERVIEW} .MuiTableCell-root {
+  border-bottom: none;
+  font-family: ${FONT_MONO};
+}
+${OVERVIEW} .MuiButton-root {
+  border: 1px solid ${TOKENS.borderCard};
+  border-radius: 8px;
+}
+${OVERVIEW} .MuiLinearProgress-root {
+  border-radius: 2px;
+  background: ${TOKENS.track};
 }
 
 /* --- scrollbars --- */

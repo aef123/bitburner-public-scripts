@@ -13,12 +13,14 @@ import { BACKUP_FILE, chromeCss, FONT_MONO, gameTheme, RAIL_STYLE_ID, railCss, S
  *      41-key-validated, update-proof) and set the game-wide font to
  *      JetBrains Mono via ns.ui.setStyles.
  *   3. Inject the chrome stylesheet (two-font system on buttons/tabs, card
- *      radii, scrollbars) — best-effort CSS, cleanly removable.
- *   4. RESTART the resident companions with fresh code: any running ui/*
- *      script is killed, then ui/hud.js (docked HUD) and ui/palette.js
- *      (Ctrl+K palette + rerouted sidebar links + rail launcher icons for the
- *      custom pages) are launched. Custom pages that were open reopen from
- *      their rail icons / sidebar links with the new code.
+ *      radii, scrollbars, and the Overview widget reskin — the game's own
+ *      Overview with Focus/work-info/quick-actions intact, dressed in the
+ *      panel style) — best-effort CSS, cleanly removable.
+ *   4. RESTART the resident companion with fresh code: any running ui/*
+ *      script is killed, then ui/palette.js (Ctrl+K palette + rerouted
+ *      sidebar links + rail launcher icons for the custom pages) is
+ *      launched. Custom pages that were open reopen from their rail icons /
+ *      sidebar links with the new code.
  *
  * ONE command applies the whole new UI. Idempotent: run it again any time —
  * after a game reload (theme persists in your save but injected CSS/panels
@@ -27,14 +29,12 @@ import { BACKUP_FILE, chromeCss, FONT_MONO, gameTheme, RAIL_STYLE_ID, railCss, S
  * Undo everything with: run ui/reset.js
  *
  * Flags:
- *   --hud true      also launch the docked HUD (ui/hud.js)
  *   --palette true  also launch the ⌘K command palette (ui/palette.js)
- *   --rail true     reskin the sidebar into a 64px icon rail (CSS only)
+ *   --rail true     reskin the sidebar colors (CSS only)
  *   --css true      inject the chrome stylesheet (false = sanctioned API only)
  */
 export async function main(ns: NS): Promise<void> {
   const flags = ns.flags([
-    ["hud", true],
     ["palette", true],
     ["rail", true],
     ["css", true],
@@ -82,7 +82,6 @@ export async function main(ns: NS): Promise<void> {
     ns.tprint(`Stopped ${stopped} running ui script(s) to refresh their code.`);
     await ns.sleep(200); // let atExit cleanup land before relaunching
   }
-  if (flags.hud as boolean) launch(ns, "ui/hud.js");
   // The palette re-injects the CSS on startup (and after every game reload,
   // since saved running scripts auto-restart) — pass the style flags along.
   if (flags.palette as boolean) {
