@@ -45,8 +45,14 @@ Reconciliation loop every `--interval` (default 10 s), mirroring `auto-hack.js`'
    (cloud servers may not appear in the scan on this build).
 2. **Sync** all home `.js` to every rooted server (scp overwrites, so new code propagates).
 3. **Pick targets**: rooted, has money, hacking level met; scored by
-   `maxMoney * hackChance / weakenTime` (uses `ns.formulas.hacking` at min-security when
-   Formulas.exe is present, live values otherwise).
+   `maxMoney * hackChance / weakenTime` at **prepped state**. With Formulas.exe that's
+   `ns.formulas.hacking` on a min-security copy; without it, live readings are rescaled to
+   min-security using ratios replicated from the game's formulas (chance and per-thread
+   steal ∝ `100 − sec`; times ∝ `2.5·reqSkill·sec + 500`; grow threads ∝
+   `1/min(log1p(0.03/sec), maxGrowthLog)` — all player/BitNode multipliers cancel).
+   Evaluating unprepped targets on live values would make rich high-security servers look
+   worthless (near-zero chance, order-of-magnitude inflated batch RAM) and the fleet would
+   pile onto foodnstuff-tier junk forever.
 4. **Assign one *unique* target per controller, as many controllers per host as its RAM
    earns from** — two controllers batching the same target would desync each other, but a
    big host caps out at one target's saturation point (batch RAM × timing-limited depth), so

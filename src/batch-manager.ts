@@ -2,7 +2,14 @@ import { NS, Server } from "../NetScriptDefinitions";
 import { walkServers } from "shared/serverWalker";
 import { ILogger, LogLevel } from "shared/logger";
 import { OtlpLogger } from "shared/otlpTelemetry";
-import { batchRam, BatchThreads, computeBatchThreads, MIN_HACK_FRACTION, WorkerRams } from "shared/batchMath";
+import {
+  batchRam,
+  BatchThreads,
+  computeBatchThreads,
+  GROW_BUFFER,
+  MIN_HACK_FRACTION,
+  WorkerRams,
+} from "shared/batchMath";
 
 /**
  * HWGW batch manager — run this on home and leave it going:
@@ -246,6 +253,34 @@ function preppedCopy(ns: NS, host: string): Server {
 }
 
 /**
+ * Ratios that rescale LIVE readings of an unprepped target to its prepped
+ * (min-security) state, for when Formulas.exe isn't available. Without this,
+ * high-value targets — which sit at high security until a controller preps
+ * them — look terrible at planning time (near-zero hack chance, tiny
+ * per-thread steal inflating batch RAM, long weaken times) and the manager
+ * ends up preferring foodnstuff-tier servers it should ignore.
+ *
+ * Replicated from the game's formulas (src/Hacking.ts, src/Server/formulas/
+ * grow.ts — quoted in docs/game-architecture/hacking.md); every player/
+ * BitNode multiplier cancels in the ratio, so these are exact:
+ *   chance, percent/thread ∝ (100 − sec)
+ *   hack/grow/weaken time  ∝ 2.5·reqSkill·sec + 500
+ *   grow threads           ∝ 1 / min(log1p(0.03/sec), ServerMaxGrowthLog)
+ */
+function preppedScaling(ns: NS, target: string): { money: number; time: number; grow: number } {
+  const cur = Math.min(ns.getServerSecurityLevel(target), 99); // clamp: at 100 the live ratios degenerate
+  const min = ns.getServerMinSecurityLevel(target);
+  const req = ns.getServerRequiredHackingLevel(target);
+  const MAX_GROWTH_LOG = 0.00349388925425578; // log1p(0.0035), ServerConstants.ServerMaxGrowthLog
+  const growthLog = (sec: number): number => Math.min(Math.log1p(0.03 / sec), MAX_GROWTH_LOG);
+  return {
+    money: (100 - min) / (100 - cur),
+    time: (2.5 * req * min + 500) / (2.5 * req * cur + 500),
+    grow: growthLog(cur) / growthLog(min),
+  };
+}
+
+/**
  * Hackable servers (rooted, has money, level met) best-first. With Formulas.exe
  * the score is expected income rate at prepped state (maxMoney · hackChance /
  * weakenTime); without it, maxMoney / current weakenTime — cruder but the same
@@ -268,8 +303,12 @@ function candidateTargets(ns: NS, servers: string[]): string[] {
       const weakenTime = ns.formulas.hacking.weakenTime(prepped, player);
       score = weakenTime > 0 ? (maxMoney * chance) / weakenTime : 0;
     } else {
-      const weakenTime = ns.getWeakenTime(host);
-      score = weakenTime > 0 ? maxMoney / weakenTime : maxMoney;
+      // Live values describe the UNPREPPED server — rescale to prepped state
+      // or rich high-security targets always lose to prepped junk ones.
+      const s = preppedScaling(ns, host);
+      const chance = Math.min(1, ns.hackAnalyzeChance(host) * s.money);
+      const weakenTime = ns.getWeakenTime(host) * s.time;
+      score = weakenTime > 0 ? (maxMoney * chance) / weakenTime : 0;
     }
     scored.push({ host, score });
   }
@@ -279,11 +318,22 @@ function candidateTargets(ns: NS, servers: string[]): string[] {
 
 /**
  * Batch threads for `target` at prepped state. With Formulas.exe this is exact
- * even mid-drift; without it we fall back to live analyze values (conservative
- * on unprepped servers — they overestimate, which for sizing is the safe side).
+ * even mid-drift; without it, live analyze values are rescaled to min-security
+ * via preppedScaling — otherwise an unprepped high-value target's batch RAM is
+ * overestimated by an order of magnitude and it never gets assigned at all.
  */
 function estimateBatchThreads(ns: NS, target: string, fraction: number): BatchThreads | null {
-  if (!ns.fileExists("Formulas.exe", "home")) return computeBatchThreads(ns, target, fraction);
+  if (!ns.fileExists("Formulas.exe", "home")) {
+    const s = preppedScaling(ns, target);
+    const perThread = ns.hackAnalyze(target) * s.money;
+    if (perThread <= 0) return null;
+    const hack = Math.max(1, Math.floor(fraction / perThread));
+    const actual = Math.min(hack * perThread, 0.99);
+    const grow = Math.max(1, Math.ceil(ns.growthAnalyze(target, 1 / (1 - actual)) * s.grow * GROW_BUFFER));
+    const weaken1 = Math.max(1, Math.ceil((hack * 0.002) / 0.05));
+    const weaken2 = Math.max(1, Math.ceil((grow * 0.004) / 0.05));
+    return { hack, weaken1, grow, weaken2, fraction: actual };
+  }
 
   const player = ns.getPlayer();
   const prepped = preppedCopy(ns, target);
@@ -293,7 +343,10 @@ function estimateBatchThreads(ns: NS, target: string, fraction: number): BatchTh
   const actual = Math.min(hack * perThread, 0.99);
   const afterHack = preppedCopy(ns, target);
   afterHack.moneyAvailable = (afterHack.moneyMax ?? 0) * (1 - actual);
-  const grow = Math.max(1, Math.ceil(ns.formulas.hacking.growThreads(afterHack, player, afterHack.moneyMax ?? 0) * 1.1));
+  const grow = Math.max(
+    1,
+    Math.ceil(ns.formulas.hacking.growThreads(afterHack, player, afterHack.moneyMax ?? 0) * GROW_BUFFER),
+  );
   const weaken1 = Math.max(1, Math.ceil((hack * 0.002) / 0.05));
   const weaken2 = Math.max(1, Math.ceil((grow * 0.004) / 0.05));
   return { hack, weaken1, grow, weaken2, fraction: actual };
@@ -454,8 +507,9 @@ function buildTargetPlan(ns: NS, target: string, rams: WorkerRams, cfg: Config):
     weakenTime = ns.formulas.hacking.weakenTime(prepped, player);
     chance = ns.formulas.hacking.hackChance(prepped, player);
   } else {
-    weakenTime = ns.getWeakenTime(target);
-    chance = ns.hackAnalyzeChance(target);
+    const s = preppedScaling(ns, target);
+    weakenTime = ns.getWeakenTime(target) * s.time;
+    chance = Math.min(1, ns.hackAnalyzeChance(target) * s.money);
   }
   if (weakenTime <= 0 || chance <= 0) return null;
 
