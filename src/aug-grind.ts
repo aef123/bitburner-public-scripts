@@ -11,19 +11,17 @@ import { OtlpLogger } from "shared/otlpTelemetry";
  *      augmentation (except NeuroFlux Governor), then buy them all
  *      (most expensive first — each purchase inflates later prices ×1.9,
  *      waiting for money as needed; the batcher keeps earning meanwhile).
- *   2. Same for Aevum (hacking work). If not a member yet: waits in Aevum
- *      with $40m+ until the invitation arrives and joins.
- *   3. Same for Tetrads (FIELD work). If not a member: trains combat to 75
- *      at Powerhouse Gym, commits Homicide until karma ≤ −18, then waits in
- *      Chongqing for the invitation.
+ *   2. Same for Aevum (hacking work).
+ *   3. Same for Tetrads (FIELD work).
  *   4. Buys NeuroFlux Governor levels from B&A until money or rep runs out.
  *   5. Upgrades home RAM until money runs out.
  *   6. Installs all augmentations with launcher.js as the post-reset script
  *      (which restarts bootstrap → waits → starts company-factions).
  *
  * OWNS THE ACTION SLOT while running — kill it to take the slot back.
- * Requires Singularity (SF-4). Assumes B&A faction is already joined (run
- * company-factions.js first if not — this script will wait and say so).
+ * Requires Singularity (SF-4), and membership in all three factions up
+ * front (it aborts immediately if any is missing — everything is bought
+ * before the install, so nothing depends on membership afterwards).
  *
  * Flags:
  *   --interval 10000   ms between passes
@@ -38,7 +36,6 @@ const PROGRESS_EVERY = 30;
 
 type FactionParam = Parameters<NS["singularity"]["joinFaction"]>[0];
 type WorkParam = Parameters<NS["singularity"]["workForFaction"]>[1];
-type City = Parameters<NS["singularity"]["travelToCity"]>[0];
 
 interface Step {
   faction: FactionParam;
@@ -70,9 +67,16 @@ export async function main(ns: NS): Promise<void> {
     return;
   }
 
+  // Membership is a precondition, not this script's job — fail fast.
+  const factions = ns.getPlayer().factions;
+  const missing = PLAN.filter((s) => !factions.includes(s.faction));
+  if (missing.length > 0) {
+    log.log(`Not a member of: ${missing.map((s) => s.faction).join(", ")} — join first, then re-run.`, LogLevel.ERROR);
+    return;
+  }
+
   // 1–3) Rep-grind and buy out each faction in order.
   for (const step of PLAN) {
-    await ensureJoined(ns, step.faction, interval, log);
     await grindRep(ns, step, focus, interval, log);
     await buyAllAugs(ns, step.faction, interval, log);
   }
@@ -105,82 +109,6 @@ export async function main(ns: NS): Promise<void> {
 function missingAugs(ns: NS, faction: FactionParam): string[] {
   const owned = new Set(ns.singularity.getOwnedAugmentations(true));
   return ns.singularity.getAugmentationsFromFaction(faction).filter((a) => a !== NFG && !owned.has(a));
-}
-
-/** Travel to `city` if not there (waits for the $200k if broke). */
-function ensureCity(ns: NS, city: City, log: ILogger): boolean {
-  if (ns.getPlayer().city === city) return true;
-  if (ns.getPlayer().money < 200_000) {
-    log.log(`Waiting on $200k to travel to ${city}...`, LogLevel.VERBOSE);
-    return false;
-  }
-  return ns.singularity.travelToCity(city);
-}
-
-/**
- * Make sure we're a member of `faction`, doing whatever its invitation needs:
- * Aevum wants you in-city with $40m; Tetrads wants combat 75+, karma ≤ −18,
- * and residence in Chongqing (this trains at Powerhouse and commits Homicide
- * to get there). B&A can't be self-served — company-factions.js earns that
- * invite — so membership is just waited on with a pointer.
- */
-async function ensureJoined(ns: NS, faction: FactionParam, interval: number, log: ILogger): Promise<void> {
-  let announced = false;
-
-  while (!ns.getPlayer().factions.includes(faction)) {
-    if (ns.singularity.checkFactionInvitations().includes(faction)) {
-      if (ns.singularity.joinFaction(faction)) {
-        log.log(`Joined ${faction}.`, LogLevel.INFO);
-        return;
-      }
-    }
-    if (!announced) {
-      log.log(`Not in ${faction} yet — working on its invitation.`, LogLevel.INFO);
-      announced = true;
-    }
-
-    const player = ns.getPlayer();
-    if (faction === "Aevum") {
-      if (player.money < 40_000_000) {
-        log.log(`Aevum needs $40m (have $${ns.format.number(player.money)}) — waiting on the batcher.`, LogLevel.VERBOSE);
-      }
-      ensureCity(ns, "Aevum", log);
-    } else if (faction === "Tetrads") {
-      const s = player.skills;
-      const combat: [string, number][] = [
-        ["str", s.strength],
-        ["def", s.defense],
-        ["dex", s.dexterity],
-        ["agi", s.agility],
-      ];
-      const weakest = combat.reduce((a, b) => (b[1] < a[1] ? b : a));
-      if (weakest[1] < 75) {
-        // Chongqing has no gym — train in Sector-12 first, then move.
-        if (ensureCity(ns, "Sector-12", log)) {
-          const work = ns.singularity.getCurrentWork() as { type?: string; classType?: string } | null;
-          if (work?.type !== "CLASS") {
-            ns.singularity.gymWorkout("Powerhouse Gym", weakest[0] as "str", false);
-            log.log(`Tetrads prep: training ${weakest[0]} (${weakest[1]}/75) at Powerhouse Gym.`, LogLevel.INFO);
-          }
-        }
-      } else if (player.karma > -18) {
-        const work = ns.singularity.getCurrentWork() as { type?: string } | null;
-        if (work?.type !== "CRIME") {
-          ns.singularity.commitCrime("Homicide", false);
-          log.log(`Tetrads prep: committing Homicide for karma (${player.karma.toFixed(1)}/-18).`, LogLevel.INFO);
-        }
-      } else {
-        ensureCity(ns, "Chongqing", log);
-      }
-    } else {
-      log.log(
-        `${faction} membership can't be self-served here — company rep earns it (run company-factions.js). Waiting.`,
-        LogLevel.WARNING,
-      );
-    }
-
-    await ns.sleep(interval);
-  }
 }
 
 /** Faction work until rep covers the priciest rep requirement we still need. */
