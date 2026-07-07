@@ -24,8 +24,9 @@ import { OtlpLogger } from "shared/otlpTelemetry";
  *          respected.
  *        - PURCHASING, in parallel with training: the Tor router, then the
  *          darkweb programs. BruteSSH.exe and FTPCrack.exe are always bought
- *          first (in that order); the rest are bought in any order as money
- *          allows.
+ *          first (in that order); the rest — including Formulas.exe, which
+ *          makes batch-manager's planning exact — are bought in any order as
+ *          money allows.
  *
  * You won't have money for all of this up front — that's expected. Travel costs
  * $200k and the darkweb programs cost more, so each action is gated on being
@@ -64,7 +65,7 @@ const POWERHOUSE: Gym = "Powerhouse Gym";
 
 // Study Computer Science is the FREE hacking course — no money risk during the
 // broke early game, and auto-hack raises your hacking level alongside it.
-const HACK_COURSE: Course = "Computer Science";
+const HACK_COURSE: Course = "Algorithms";
 // Leadership is the best charisma course; by the time we reach it (phase 3)
 // money is flowing, so paying for it is fine.
 const CHARISMA_COURSE: Course = "Leadership";
@@ -91,6 +92,9 @@ const REST: ProgName[] = [
   "DeepscanV1.exe",
   "DeepscanV2.exe",
   "AutoLink.exe",
+  // Expensive ($5b), but batch-manager's target pricing and sizing get exact
+  // once it's owned — buy it whenever the money is there.
+  "Formulas.exe",
 ];
 
 interface State {
