@@ -1,5 +1,5 @@
 import { NS } from "../../../NetScriptDefinitions";
-import { h } from "ui/lib/dom";
+import { h, uiDelay } from "ui/lib/dom";
 import { bar, card, eyebrow, registerPage, stackedBar, statRow } from "ui/lib/overlay";
 import { FONT_MONO, TOKENS } from "ui/lib/theme";
 import { walkServers } from "shared/serverWalker";
@@ -23,9 +23,11 @@ export async function main(ns: NS): Promise<void> {
   const page = registerPage(ns, PANEL_ID, "Dashboard", "▦");
   const samples: { t: number; money: number }[] = [];
 
+  // uiDelay, not ns.sleep — see lib/dom: handler ns calls during ns.sleep
+  // kill the script with a concurrency error.
   while (!page.isClosed()) {
     if (!page.isVisible()) {
-      await ns.sleep(500); // hidden behind a real page — skip the fleet walk
+      await uiDelay(500); // hidden behind a real page — skip the fleet walk
       continue;
     }
     const player = ns.getPlayer();
@@ -119,7 +121,7 @@ export async function main(ns: NS): Promise<void> {
     );
 
     page.render("read-only overview · refreshes every 2s", grid);
-    await ns.sleep(2000);
+    await uiDelay(2000);
   }
 }
 

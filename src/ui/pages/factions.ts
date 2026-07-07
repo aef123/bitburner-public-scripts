@@ -1,5 +1,5 @@
 import { NS } from "../../../NetScriptDefinitions";
-import { h } from "ui/lib/dom";
+import { h, uiDelay } from "ui/lib/dom";
 import { bar, button, card, registerPage } from "ui/lib/overlay";
 import { FONT_MONO, FONT_SANS, TOKENS } from "ui/lib/theme";
 
@@ -50,9 +50,11 @@ export async function main(ns: NS): Promise<void> {
   const page = registerPage(ns, PANEL_ID, "Factions", "⚑");
   const expanded = new Set<string>();
 
+  // uiDelay, not ns.sleep: the Queue buttons call purchaseAugmentation from
+  // click handlers, which throws (and kills this page) during an ns.sleep.
   while (!page.isClosed()) {
     if (!page.isVisible()) {
-      await ns.sleep(500); // hidden — skip the singularity sweep
+      await uiDelay(500); // hidden — skip the singularity sweep
       continue;
     }
     const player = ns.getPlayer();
@@ -87,7 +89,7 @@ export async function main(ns: NS): Promise<void> {
           : null,
       ),
     );
-    await ns.sleep(2000);
+    await uiDelay(2000);
   }
 }
 

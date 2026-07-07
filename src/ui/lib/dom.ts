@@ -20,6 +20,17 @@
 /** Attribute stamped on every DOM node this library creates. */
 export const UI_TAG = "data-afaust-ui";
 
+/**
+ * Plain-JS sleep for resident UI scripts. NEVER idle a UI script on
+ * ns.sleep: Bitburner forbids concurrent ns calls in one script, so a DOM
+ * event handler calling any ns function while the main loop awaits ns.sleep
+ * throws a concurrency error and KILLS the script. Awaiting a plain promise
+ * keeps ns idle; handlers' synchronous ns calls are then always safe (JS is
+ * single-threaded — a handler can't run mid-way through the loop's own
+ * synchronous ns work).
+ */
+export const uiDelay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
 /** The game's document, RAM-free. */
 export function getDoc(): Document {
   return eval("document") as Document;

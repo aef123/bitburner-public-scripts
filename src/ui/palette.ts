@@ -1,8 +1,8 @@
 import { NS } from "../../NetScriptDefinitions";
-import { getDoc, getReact, h, renderPanel, unmountPanel } from "ui/lib/dom";
+import { getDoc, getReact, h, injectStyle, renderPanel, uiDelay, unmountPanel } from "ui/lib/dom";
 import { CUSTOM_PAGES, CustomPage, listAllPages, navigateTo, PAGE_SHOW_EVENT, PageEntry, RAIL_STRIP_ID, SECTION_LABELS } from "ui/lib/nav";
 import { ensureRailButton } from "ui/lib/overlay";
-import { FONT_MONO, FONT_SANS, TOKENS } from "ui/lib/theme";
+import { chromeCss, FONT_MONO, FONT_SANS, RAIL_STYLE_ID, railCss, STYLE_ID, TOKENS } from "ui/lib/theme";
 
 /**
  * ⌘K / Ctrl+K command palette (mockup 1A): fuzzy-jump to any game page.
@@ -39,6 +39,20 @@ function openCustomPage(ns: NS, cp: CustomPage): void {
 
 export async function main(ns: NS): Promise<void> {
   ns.disableLog("ALL");
+
+  // String-typed so apply.js can pass explicit values (bool ns.flags are
+  // valueless switches — "--css false" would misparse).
+  const flags = ns.flags([
+    ["css", "true"],
+    ["rail", "true"],
+  ]);
+
+  // PERSISTENCE: running scripts are saved and auto-restart when the game
+  // loads, but injected CSS does not survive a reload. The palette is the
+  // resident piece, so it re-injects the stylesheets on startup — after a
+  // reload the whole UI comes back without re-running ui/apply.js.
+  if (flags.css !== "false") injectStyle(STYLE_ID, chromeCss());
+  if (flags.rail !== "false") injectStyle(RAIL_STYLE_ID, railCss());
 
   let visible = false;
 
@@ -104,8 +118,11 @@ export async function main(ns: NS): Promise<void> {
   render();
 
   ns.print("palette ready — Ctrl+K / ⌘K to jump to any page; rail icons launch custom pages.");
+  // Idle on a PLAIN delay, never ns.sleep — handlers call ns.run/ns.ps, and a
+  // concurrent ns.sleep would make those throw and kill this script (which is
+  // exactly "the palette worked once, then everything vanished").
   while (true) {
-    await ns.sleep(60_000); // all work happens in DOM event handlers
+    await uiDelay(1000);
   }
 }
 

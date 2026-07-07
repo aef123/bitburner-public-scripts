@@ -1,5 +1,5 @@
 import { NS } from "../../../NetScriptDefinitions";
-import { h } from "ui/lib/dom";
+import { h, uiDelay } from "ui/lib/dom";
 import { bar, button, card, eyebrow, registerPage, stackedBar } from "ui/lib/overlay";
 import { FONT_MONO, TOKENS } from "ui/lib/theme";
 import { walkServers } from "shared/serverWalker";
@@ -41,9 +41,11 @@ export async function main(ns: NS): Promise<void> {
   const page = registerPage(ns, PANEL_ID, "Active Scripts", "≡");
   const collapsed = new Set<string>();
 
+  // uiDelay, not ns.sleep: the kill/logs buttons call ns from click handlers,
+  // which throws (and kills this page) if an ns.sleep is concurrently awaited.
   while (!page.isClosed()) {
     if (!page.isVisible()) {
-      await ns.sleep(500); // hidden behind a real page — skip the fleet walk
+      await uiDelay(500); // hidden behind a real page — skip the fleet walk
       continue;
     }
     const groups = collectGroups(ns);
@@ -78,7 +80,7 @@ export async function main(ns: NS): Promise<void> {
           .map((g) => serverCard(ns, g, collapsed)),
       ),
     );
-    await ns.sleep(2000);
+    await uiDelay(2000);
   }
 }
 

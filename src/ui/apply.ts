@@ -83,7 +83,11 @@ export async function main(ns: NS): Promise<void> {
     await ns.sleep(200); // let atExit cleanup land before relaunching
   }
   if (flags.hud as boolean) launch(ns, "ui/hud.js");
-  if (flags.palette as boolean) launch(ns, "ui/palette.js");
+  // The palette re-injects the CSS on startup (and after every game reload,
+  // since saved running scripts auto-restart) — pass the style flags along.
+  if (flags.palette as boolean) {
+    launch(ns, "ui/palette.js", "--css", String(flags.css), "--rail", String(flags.rail));
+  }
 
   ns.tprint("UI modernization applied. Undo with: run ui/reset.js");
   ns.tprint("Pages: sidebar links / rail icons / Ctrl+K open Dashboard, Active Scripts, Factions.");
@@ -91,8 +95,8 @@ export async function main(ns: NS): Promise<void> {
 }
 
 /** Launch a home script (any prior instance was already killed above). */
-function launch(ns: NS, script: string): void {
-  if (ns.run(script) === 0) {
+function launch(ns: NS, script: string, ...args: string[]): void {
+  if (ns.run(script, 1, ...args) === 0) {
     ns.tprint(`WARN: could not launch ${script} (RAM?). Run it manually.`);
   } else {
     ns.tprint(`Launched ${script}.`);
