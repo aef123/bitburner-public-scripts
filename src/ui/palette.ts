@@ -1,0 +1,185 @@
+import { NS } from "../../NetScriptDefinitions";
+import { getDoc, getReact, h, renderPanel, unmountPanel } from "ui/lib/dom";
+import { clickNav, listNavItems } from "ui/lib/nav";
+import { FONT_MONO, FONT_SANS, TOKENS } from "ui/lib/theme";
+
+/**
+ * ⌘K / Ctrl+K command palette (mockup 1A): fuzzy-jump to any game page.
+ * Pure navigation — selecting an entry clicks the real (possibly reskinned)
+ * sidebar item, so the game's own router does the work. Tier-2 by nature:
+ * items are matched by their visible text; pages inside a collapsed sidebar
+ * section are unmounted and won't appear until the section is expanded.
+ *
+ * Resident but tiny (no singularity). Kill it (or run ui/reset.js) to remove;
+ * the keydown listener and panel are cleaned up via ns.atExit.
+ *
+ * Keys: Ctrl+K / ⌘K open · Esc close · ↑↓ select · Enter navigate.
+ */
+
+const PALETTE_ID = "afaust-ui-palette";
+
+export async function main(ns: NS): Promise<void> {
+  ns.disableLog("ALL");
+
+  let visible = false;
+
+  const render = (): void => {
+    renderPanel(PALETTE_ID, visible ? h(Palette, { onDone: hide }) : h("div", null));
+  };
+  const hide = (): void => {
+    visible = false;
+    render();
+  };
+
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      e.stopPropagation();
+      visible = !visible;
+      render();
+    } else if (e.key === "Escape" && visible) {
+      e.preventDefault();
+      hide();
+    }
+  };
+
+  const doc = getDoc();
+  // Cleanup FIRST (review rule): if anything below throws, atExit still sweeps.
+  ns.atExit(() => {
+    doc.removeEventListener("keydown", onKeyDown, true);
+    unmountPanel(PALETTE_ID);
+  });
+  doc.addEventListener("keydown", onKeyDown, true);
+  render();
+
+  ns.print("palette ready — Ctrl+K / ⌘K to jump to any page.");
+  while (true) {
+    await ns.sleep(60_000); // all work happens in DOM event handlers
+  }
+}
+
+/** The palette overlay. Refreshes the nav list every time it opens. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function Palette(props: { onDone: () => void }): any {
+  const react = getReact();
+  const [query, setQuery] = react.useState("") as [string, (v: string) => void];
+  const [sel, setSel] = react.useState(0) as [number, (v: number) => void];
+
+  const pages = listNavItems().filter((i) => !i.isSection);
+  const q = query.toLowerCase();
+  const matches = pages.filter((p) => p.label.toLowerCase().includes(q));
+  const selected = Math.min(sel, Math.max(0, matches.length - 1));
+
+  const go = (label: string): void => {
+    if (!clickNav(label)) {
+      // Game update or collapsed section — never strand the user silently.
+      // eslint-disable-next-line no-console
+      console.warn(`ui/palette: could not find nav item "${label}" — navigate manually.`);
+    }
+    props.onDone();
+  };
+
+  return h(
+    "div",
+    {
+      style: {
+        position: "fixed",
+        inset: 0,
+        zIndex: 1295, // above our pages (1290), still below game dialogs (1300)
+        background: "rgba(4,6,10,0.55)",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "flex-start",
+        paddingTop: "14vh",
+      },
+      onClick: props.onDone,
+    },
+    h(
+      "div",
+      {
+        onClick: (e: Event) => e.stopPropagation(),
+        style: {
+          width: "420px",
+          background: TOKENS.bgPanel,
+          border: `1px solid ${TOKENS.borderFocus}`,
+          borderRadius: "10px",
+          overflow: "hidden",
+          boxShadow: "0 12px 40px rgba(0,0,0,0.6)",
+          fontFamily: FONT_SANS,
+        },
+      },
+      h("input", {
+        autoFocus: true,
+        placeholder: "Jump to anything…",
+        value: query,
+        onChange: (e: { target: { value: string } }) => {
+          setQuery(e.target.value);
+          setSel(0);
+        },
+        onKeyDown: (e: KeyboardEvent) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setSel(Math.min(selected + 1, matches.length - 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setSel(Math.max(selected - 1, 0));
+          } else if (e.key === "Enter" && matches[selected]) {
+            e.preventDefault();
+            go(matches[selected].label);
+          }
+        },
+        style: {
+          width: "100%",
+          boxSizing: "border-box",
+          background: TOKENS.bgPanelDeep,
+          color: TOKENS.textPrimary,
+          border: "none",
+          borderBottom: `1px solid ${TOKENS.borderDefault}`,
+          outline: "none",
+          padding: "12px 14px",
+          fontSize: "14px",
+          fontFamily: FONT_SANS,
+        },
+      }),
+      h(
+        "div",
+        { style: { maxHeight: "320px", overflowY: "auto", padding: "6px" } },
+        ...matches.map((m, i) =>
+          h(
+            "div",
+            {
+              key: m.label,
+              onClick: () => go(m.label),
+              onMouseEnter: () => setSel(i),
+              style: {
+                padding: "7px 10px",
+                borderRadius: "6px",
+                cursor: "pointer",
+                background: i === selected ? TOKENS.bgActive : "transparent",
+                color: i === selected ? TOKENS.textPrimary : TOKENS.textBody,
+                fontSize: "12.5px",
+              },
+            },
+            m.label,
+          ),
+        ),
+        matches.length === 0
+          ? h("div", { style: { padding: "10px", color: TOKENS.textTertiary, fontSize: "12px" } }, "No matching page")
+          : null,
+      ),
+      h(
+        "div",
+        {
+          style: {
+            padding: "6px 12px",
+            borderTop: `1px solid ${TOKENS.borderDefault}`,
+            color: TOKENS.textFaint,
+            fontFamily: FONT_MONO,
+            fontSize: "10px",
+          },
+        },
+        "↑↓ select · ↵ go · esc close",
+      ),
+    ),
+  );
+}

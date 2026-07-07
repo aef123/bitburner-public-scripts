@@ -52,6 +52,8 @@ export const FONT_MONO = `"JetBrains Mono", "Cascadia Code", monospace`;
 
 /** id of the injected chrome stylesheet (ui/reset.js removes it). */
 export const STYLE_ID = "afaust-ui-chrome-css";
+/** id of the injected icon-rail stylesheet. */
+export const RAIL_STYLE_ID = "afaust-ui-rail-css";
 /** id of the HUD panel container. */
 export const HUD_ID = "afaust-ui-hud";
 /** In-game file where apply.js backs up the player's pre-existing theme. */
@@ -140,5 +142,40 @@ export function chromeCss(): string {
   border: 2px solid ${TOKENS.bgApp};
 }
 *::-webkit-scrollbar-thumb:hover { background: ${TOKENS.borderFocus}; }
+`;
+}
+
+/**
+ * Icon rail (mockup 1A) via CSS reskin of the REAL sidebar — the review's
+ * recommended approach: navigation stays native (no hiding, no click
+ * driving), we only narrow the drawer and hide the text labels. Targets only
+ * stable MUI utility classes; flag-gated (apply --rail) and fully removable.
+ * Tooltips on hover come from the game's own collapsed-item behavior where
+ * available; otherwise icons alone match the mock's 60px rail.
+ */
+export function railCss(): string {
+  return `
+.MuiDrawer-root, .MuiDrawer-paper { width: 64px !important; }
+.MuiDrawer-paper {
+  overflow-x: hidden !important;
+  background: ${TOKENS.bgRail} !important;
+  border-right: 1px solid ${TOKENS.borderDefault};
+}
+.MuiDrawer-paper .MuiListItemText-root { display: none; }
+.MuiDrawer-paper .MuiListItem-root {
+  justify-content: center;
+  border-radius: 8px;
+  margin: 2px 8px;
+  padding: 8px 0 !important;
+  width: 48px !important;
+}
+.MuiDrawer-paper .MuiListItemIcon-root {
+  min-width: 0 !important;
+  justify-content: center;
+}
+.MuiDrawer-paper .Mui-selected {
+  background: ${TOKENS.bgActive} !important;
+  box-shadow: inset 2px 0 0 ${TOKENS.cyan};
+}
 `;
 }

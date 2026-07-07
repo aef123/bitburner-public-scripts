@@ -139,22 +139,26 @@ shell (2C), tiling of native game pages. Everything else is now reachable.
 
 ## What ships in which phase (revised after review)
 
-1. **Foundation (shipped):** `lib/dom.ts`, `lib/theme.ts`, `apply.js`, `reset.js`, `hud.js`.
-2. **Rail + palette:** rail = built-in collapse + CSS reskin (no new script beyond CSS in
-   `apply`); `lib/nav.ts` text-matching click driver (for the palette only) + `palette.js`
-   (resident, but zero-singularity so RAM-cheap). Top bar folded into the HUD rather than a
-   separate overlay band (fixed overlays don't reflow the game — keep them narrow).
-3. **Replacement pages as ON-DEMAND scripts** (run → render overlay → interact → close
-   button calls `ns.exit`): `pages/active-scripts.js`, `pages/dashboard.js` (both
-   singularity-free, cheap enough to keep open), then `pages/factions.js`,
-   `pages/augments.js`, `pages/gang.js` (singularity/gang-gated; RAM scales ×16/×4/×1 with
-   SF-4 level — they run only while open, so the cost is transient).
-4. **World/City pages + workspace:** `pages/world.js`, `pages/city.js` (travel via API,
-   location entry hands off to stock page); `tails.js` grid manager; workspace presets
-   tiling OUR overlays + tails.
-5. **Terminal (tier 3, experimental, flag-gated):** observed history/pin panel, target
-   panel, command-block CSS. Monaco theming if `window.monaco` is reachable (verify at
-   runtime).
+1. **Foundation (SHIPPED):** `lib/dom.ts`, `lib/theme.ts`, `apply.js`, `reset.js`, `hud.js`.
+2. **Rail + palette (SHIPPED):** rail = CSS reskin of the real drawer into a 64px icon rail
+   (`railCss`, flag `--rail`, navigation untouched); `lib/nav.ts` text-matching click
+   driver + `palette.js` (Ctrl+K/⌘K, resident but zero-singularity so RAM-cheap). Top bar
+   folded into the HUD rather than a separate overlay band (fixed overlays don't reflow
+   the game — keep them narrow).
+3. **Replacement pages as ON-DEMAND scripts (SHIPPED: active-scripts, dashboard,
+   factions+augments):** run → render overlay → interact → ✕ exits the script.
+   `pages/active-scripts.js` and `pages/dashboard.js` are singularity-free (cheap to keep
+   open); `pages/factions.js` (combines mockups 1A+1B: rep bars toward next unlock, favor,
+   purchasable pills, per-augment ✓/✗ price+rep with Queue = `purchaseAugmentation`) is
+   SF-4-gated and pays the ×16/×4/×1 singularity RAM only while open. REMAINING:
+   `pages/gang.js`.
+4. **World/City pages + workspace:** `tails.js` grid manager SHIPPED (grids tails of named
+   or all non-worker home scripts via the 0 GB ns.ui window API). REMAINING:
+   `pages/world.js`, `pages/city.js` (travel via API, location entry hands off to stock
+   page), workspace presets.
+5. **Terminal (tier 3, experimental, flag-gated) — REMAINING:** observed history/pin panel,
+   target panel, command-block CSS. Monaco theming if `window.monaco` is reachable (verify
+   at runtime).
 
 ## Risks / constraints
 
