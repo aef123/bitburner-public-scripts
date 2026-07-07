@@ -118,11 +118,19 @@ export function registerPage(ns: NS, id: string, title: string, icon: string): P
 
   // The game can take the whole screen without a sidebar click (Focus work
   // from the Overview, infiltration, BitVerse) — it hides the sidebar when it
-  // does. Watch for that and get out of the way immediately. Plain timer, no
-  // ns calls.
+  // does. Watch for that and get out of the way immediately. The same timer
+  // re-paints when the drawer's width changes (open/collapse toggle) so the
+  // page overlay hugs the sidebar's edge instead of covering it. Plain
+  // timer, no ns calls.
+  let lastDrawerW = -1;
   const drawerWatch = setInterval(() => {
-    if (visible && !doc.querySelector(".MuiDrawer-paper")) {
+    if (!visible) return;
+    const w = drawerWidth();
+    if (w === 0) {
       visible = false;
+      paint();
+    } else if (Math.abs(w - lastDrawerW) > 1) {
+      lastDrawerW = w;
       paint();
     }
   }, 300);
@@ -163,7 +171,16 @@ export function registerPage(ns: NS, id: string, title: string, icon: string): P
   };
 }
 
-/** Full page frame: title bar with ✕ (calls onClose), scrollable body. */
+/** The sidebar's current on-screen width (0 when the game hides it). */
+export function drawerWidth(): number {
+  return getDoc().querySelector(".MuiDrawer-paper")?.getBoundingClientRect().width ?? 0;
+}
+
+/**
+ * Full page frame: title bar with ✕ (calls onClose), scrollable body. Starts
+ * at the sidebar's CURRENT right edge — a fixed offset would cover most of an
+ * open drawer, which reads as "clicking a link slid my sidebar closed".
+ */
 export function pageShell(title: string, subtitle: string, onClose: () => void, ...children: El[]): El {
   return h(
     "div",
@@ -171,7 +188,7 @@ export function pageShell(title: string, subtitle: string, onClose: () => void, 
       style: {
         position: "fixed",
         top: 0,
-        left: "70px",
+        left: `${Math.round(drawerWidth())}px`,
         right: 0,
         bottom: 0,
         zIndex: PAGE_Z,
