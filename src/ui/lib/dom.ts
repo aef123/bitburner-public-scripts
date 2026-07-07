@@ -53,6 +53,29 @@ export function h(type: unknown, props?: unknown, ...children: unknown[]): any {
   return getReact().createElement(type, props, ...children);
 }
 
+// React-18/19 roots per container, module-local (one script owns one panel).
+// The game ships React 17 today, but its source carries a React-19 upgrade
+// TODO — ReactDOM.render will disappear. Feature-detect createRoot now so the
+// migration is contained to this file.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const roots = new Map<string, any>();
+
+/** Render a React element into a tagged panel, across React 17/18+ APIs. */
+export function renderPanel(id: string, element: unknown): void {
+  const el = mountPoint(id);
+  const reactDom = getReactDOM();
+  if (typeof reactDom.createRoot === "function") {
+    let root = roots.get(id);
+    if (!root) {
+      root = reactDom.createRoot(el);
+      roots.set(id, root);
+    }
+    root.render(element);
+  } else {
+    reactDom.render(element, el);
+  }
+}
+
 /**
  * Insert (or replace) a tagged <style> element in document.head. Idempotent:
  * re-running a script replaces its previous CSS instead of stacking copies.
@@ -92,9 +115,18 @@ export function mountPoint(id: string): HTMLElement {
 export function unmountPanel(id: string): void {
   const doc = getDoc();
   const el = doc.getElementById(id);
+  const root = roots.get(id);
+  if (root) {
+    roots.delete(id);
+    try {
+      root.unmount();
+    } catch {
+      // best effort
+    }
+  }
   if (!el) return;
   try {
-    getReactDOM().unmountComponentAtNode(el);
+    getReactDOM().unmountComponentAtNode?.(el);
   } catch {
     // React tree may already be gone — removal below still cleans the DOM.
   }
@@ -108,7 +140,10 @@ export function removeAllUi(): number {
   for (const el of nodes) {
     if (el.getAttribute(UI_TAG) === "panel") {
       try {
-        getReactDOM().unmountComponentAtNode(el);
+        // React-17 path; createRoot panels belong to other scripts' module
+        // instances, so their roots aren't reachable here — removing the
+        // container node below is the effective teardown either way.
+        getReactDOM().unmountComponentAtNode?.(el);
       } catch {
         // best effort — node removal below is what matters
       }

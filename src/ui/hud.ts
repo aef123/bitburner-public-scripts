@@ -1,5 +1,5 @@
 import { NS } from "../../NetScriptDefinitions";
-import { getReact, getReactDOM, h, mountPoint, unmountPanel } from "ui/lib/dom";
+import { getReact, h, renderPanel, unmountPanel } from "ui/lib/dom";
 import { FONT_MONO, FONT_SANS, HUD_ID, TOKENS } from "ui/lib/theme";
 
 /**
@@ -31,7 +31,6 @@ interface HudData {
 export async function main(ns: NS): Promise<void> {
   ns.disableLog("ALL");
 
-  const container = mountPoint(HUD_ID);
   ns.atExit(() => unmountPanel(HUD_ID));
 
   const samples: { t: number; money: number }[] = [];
@@ -61,7 +60,7 @@ export async function main(ns: NS): Promise<void> {
       rateText: (ratePerSec >= 0 ? "+$" : "-$") + ns.format.number(Math.abs(ratePerSec)) + "/s",
     };
 
-    getReactDOM().render(h(Hud, { data }), container);
+    renderPanel(HUD_ID, h(Hud, { data }));
     await ns.sleep(1000);
   }
 }
@@ -190,7 +189,10 @@ function Hud(props: { data: HudData }): any {
         background: TOKENS.bgSidebar,
         border: `1px solid ${TOKENS.borderDefault}`,
         borderRadius: "10px",
-        zIndex: 1500,
+        // Above page content and the drawer (1200), BELOW game dialogs (1300),
+        // snackbars (1400) and tooltips (1500) — a HUD must never cover a
+        // confirmation modal.
+        zIndex: 1290,
         boxShadow: "0 4px 16px rgba(0,0,0,0.4)",
       },
     },

@@ -60,46 +60,101 @@ authoritative**. Three tiers, in order of robustness:
 
 Safety rules that make hiding acceptable:
 - **Never remove game DOM — only hide it**, via one flag-gated injected stylesheet.
-- **Self-healing:** any script that hides something unhides it in `ns.atExit`; if a nav
-  driver can't find its selectors after a game update, it refuses to hide and logs.
+- **Self-healing:** any script that hides something registers the `ns.atExit` un-hide
+  BEFORE injecting the hide rule (atExit only fires on kill paths — an exception between
+  inject and register would strand a hidden drawer); if a nav driver can't find its
+  targets after a game update, it refuses to hide and logs. Refuse-to-hide is the PRIMARY
+  path, not a safety net.
 - **The terminal is never hidden or proxied away** — `run ui/reset.js` must always be
   typeable. Reset removes every hide-rule, panel, and style in one sweep.
+- **Never inject nodes INSIDE React-controlled containers** (e.g. the GameRoot flex row) —
+  React reconciliation can throw or misplace children it didn't create. Custom UI mounts
+  on `document.body` as `position:fixed` overlays only, which means it OCCLUDES rather
+  than reflows: overlays must either be transient (pages open/close) or narrow (HUD).
+- **z-index discipline:** game dialogs sit at ~1300, snackbars 1400, tooltips 1500, some
+  popovers 20000+. Persistent panels use **1290** (above content/drawer at 1200, below
+  dialogs) so a HUD can never cover a confirmation modal.
+
+## Skeptic-review outcomes (2026-07-06, verified against the game source)
+
+An adversarial review checked every assumption against `c:\git\bitburner` (React 17.0.2,
+MUI 5). Confirmed: the `eval("document")` RAM dodge (the analyzer only visits identifier
+AST nodes — `RamCalculations.ts:185-192,407-411`), React/ReactDOM globals + legacy
+`ReactDOM.render` (game calls it itself, `index.tsx:15-17`), hook state persisting across
+external re-renders, MUI utility classes stable in production, `rep` is a real theme key,
+no CSP blocks Google Fonts, `purchaseAugmentation` queues exactly like the UI, and hidden
+drawer items still navigate via programmatic `.click()`. Corrections folded into this plan:
+
+1. **No resident shell — ever.** Singularity RAM is ×16 at SF4 level 1, ×4 at level 2
+   (`RamCostGenerator.ts:82-94`); `goToLocation` alone is 80 GB at L1. Replacement pages
+   are ON-DEMAND scripts that render, interact, and `ns.exit` on close — never one
+   always-on script importing every singularity function while competing with the batcher
+   fleet for home RAM.
+2. **World/City demoted from tier 1.** `ns.singularity.goToLocation` navigates the REAL
+   game route (`Singularity.ts:226-231`) — using it from a custom page yanks the player to
+   the stock Location screen. Custom world/city pages are read-only + travel; "enter
+   location" hands off to the stock page by design.
+3. **Icon rail, revised approach:** the game's sidebar ALREADY collapses to icon-only via
+   its built-in toggle. Primary plan is now **collapse + CSS reskin** (stable
+   `.MuiDrawer-paper` / `.MuiListItem-root` selectors) — native navigation, no hiding, no
+   click-driving. Hide-and-rebuild is the fallback, not the default.
+4. **Nav driver reality (for ⌘K):** there are no stable ids/aria labels on nav items —
+   matching is by inner text (`SidebarItem.tsx:44`), items inside a collapsed accordion
+   section are UNMOUNTED (`Collapse unmountOnExit`, `SidebarAccordion.tsx:81`), and the
+   drawer re-renders every game cycle (`useCycleRerender`) so observers must debounce and
+   never cache nodes.
+5. **Terminal history is not readable** — it lives in the Terminal singleton with no `ns`
+   accessor. The history panel builds its own record by observing `#terminal` output.
+6. **Reload asymmetry, documented loudly:** theme + fontFamily persist in the save;
+   injected CSS, fonts, and panels do NOT. After any reload the UI is visibly
+   half-applied until `ui/apply.js` is re-run. Mitigation: keep `apply` idempotent (it
+   is), surface the state (HUD absence = needs re-apply), consider an alias.
+7. **React 19 is on the maintainers' roadmap** (`index.tsx:24` TODO) — `ReactDOM.render`
+   will break. `lib/dom.ts` feature-detects `createRoot` now so migration is one file.
+8. **Tier-1 grading corrected:** "rebuild on the API" is the most STABLE option only for
+   screens the API fully covers (gang, active scripts, factions/augments minus
+   navigation); it is not universally cheaper (SF4 RAM) nor sufficient (route-coupled
+   actions).
 
 ## Feasibility matrix (approved mockups, revised)
 
 | Mockup | Script-only? | Approach |
 | --- | --- | --- |
 | Design tokens + two-font system | **YES** (shipped) | `ns.ui.setTheme`/`setStyles` + injected CSS; IBM Plex Sans on chrome only. |
-| 1A shell — icon rail | **YES (tier 2)** | CSS-hide the MUI drawer; render a custom 60px rail; navigation clicks the hidden drawer items; active page + badges scraped from the hidden drawer via MutationObserver. Falls back to unhidden drawer if selectors break. |
+| 1A shell — icon rail | **YES (collapse + reskin)** | Use the sidebar's BUILT-IN icon-only collapse, then reskin it via stable MUI classes (`.MuiDrawer-paper`, `.MuiListItem-root`): native navigation, nothing hidden, no click-driving. Hide-and-rebuild (tier 2) is the fallback only. |
 | 1A shell — top bar | **YES (constructed)** | Custom bar: page name from the nav observer, money/HP from `ns.getPlayer()`, ⌘K field. Not a restyle of an existing bar (there isn't one) — pure addition. |
 | 1A shell — docked HUD | **YES** (shipped) | `ui/hud.js`; add current-action card via `singularity.getCurrentWork()`. |
-| ⌘K palette | **YES (tier 2)** | Overlay + `document` keydown; navigation shares the same nav-driver module as the rail — one brittle surface, not two. |
+| ⌘K palette | **YES (tier 2, brittle)** | Overlay + `document` keydown; navigation clicks nav items matched by INNER TEXT (no stable ids exist), tolerating unmounted accordion sections and per-cycle re-renders. All in one `lib/nav.ts`. |
 | 1A Factions / 1B Augmentations | **YES (tier 1)** | Full replacement page in our shell: rep/favor/augment data and purchase/work actions all via `ns.singularity` (SF-4). Purchase queue = `purchaseAugmentation` (queues exactly like the UI). Stock page hidden only while our shell is active. |
 | 1C Gang | **YES (tier 1)** | Full replacement: `ns.gang` covers the member table, task dropdowns, ascension, equipment — every mockup action is an API call. |
 | 1F Active Scripts | **YES (tier 1)** | Pure `ns.ps`/`getRunningScript` fleet walk; network RAM stacked bar; kill/logs buttons via `ns.kill`/`ns.ui.openTail`. |
-| 2A Terminal | **PARTIAL (tier 3)** | History panel (observe commands, pin to file, re-run via native-setter + Enter) and right target panel: solid. Command-block styling: CSS on the stable `#terminal` list gets most of the look. Full custom output renderer: experimental — stock terminal always remains reachable. |
+| 2A Terminal | **PARTIAL (tier 3)** | History panel builds its OWN history by observing `#terminal` (game history is not script-readable); re-run via native-setter + dispatched Enter on `#terminal-input` (verified controlled input). Command-block styling: CSS on `#terminal`. Full custom output renderer: experimental — stock terminal always remains reachable. |
 | 2B Dashboard | **YES (tier 1)** | Widget grid page in our shell; layouts persisted to a file. |
 | 2C Script editor | **PARTIAL** | If the game exposes `window.monaco` (verify at runtime): `defineTheme` + Monaco's built-in quick-open/command palette get the visual refresh. The full explorer/tab shell stays source-mod. You author in VS Code anyway. |
-| 3A World / 3B City | **YES (tier 1)** | Replacement pages: city nodes/stations from known data only, travel via `travelToCity`, location entry via `goToLocation` (both SF-4). |
+| 3A World / 3B City | **PARTIAL (demoted)** | Replacement pages: city nodes/stations from known data only, travel via `travelToCity`. "Enter location" hands off to the STOCK page — `goToLocation` navigates the real game route, so a fully-custom location flow is impossible script-side. |
 | 3D/4A Ops workspace | **PARTIAL↑** | Tiling of OUR replacement pages + tail windows (`ns.ui.moveTail/resizeTail`): yes. Tiling real game pages (two live game screens at once): still source-mod — the game renders one route. |
 
 Still **source-mod only**: full terminal output renderer (2A core), Monaco explorer/tab
 shell (2C), tiling of native game pages. Everything else is now reachable.
 
-## What ships in which phase (revised)
+## What ships in which phase (revised after review)
 
 1. **Foundation (shipped):** `lib/dom.ts`, `lib/theme.ts`, `apply.js`, `reset.js`, `hud.js`.
-2. **Shell:** `lib/nav.ts` (hidden-drawer driver: find/click/observe — THE tier-2 module,
-   one place to fix on game updates), `shell.js` (icon rail + top bar + page-overlay host
-   with a page registry), ⌘K palette. Drawer hiding is flag-gated and self-healing.
-3. **Replacement pages (tier 1, most robust):** `pages/active-scripts`, `pages/dashboard`,
-   `pages/factions`, `pages/augments`, `pages/gang` — registered into the shell; each also
-   runnable standalone as a floating panel. Singularity pages feature-detect SF-4 and note
-   that their RAM cost scales with SF-4 level.
-4. **World/City pages + workspace:** `pages/world`, `pages/city`; `tails.js` grid manager;
-   workspace presets tiling our pages + tails.
-5. **Terminal (tier 3, experimental, flag-gated):** history/pin panel, target panel,
-   command-block CSS. Monaco theming if `window.monaco` is reachable.
+2. **Rail + palette:** rail = built-in collapse + CSS reskin (no new script beyond CSS in
+   `apply`); `lib/nav.ts` text-matching click driver (for the palette only) + `palette.js`
+   (resident, but zero-singularity so RAM-cheap). Top bar folded into the HUD rather than a
+   separate overlay band (fixed overlays don't reflow the game — keep them narrow).
+3. **Replacement pages as ON-DEMAND scripts** (run → render overlay → interact → close
+   button calls `ns.exit`): `pages/active-scripts.js`, `pages/dashboard.js` (both
+   singularity-free, cheap enough to keep open), then `pages/factions.js`,
+   `pages/augments.js`, `pages/gang.js` (singularity/gang-gated; RAM scales ×16/×4/×1 with
+   SF-4 level — they run only while open, so the cost is transient).
+4. **World/City pages + workspace:** `pages/world.js`, `pages/city.js` (travel via API,
+   location entry hands off to stock page); `tails.js` grid manager; workspace presets
+   tiling OUR overlays + tails.
+5. **Terminal (tier 3, experimental, flag-gated):** observed history/pin panel, target
+   panel, command-block CSS. Monaco theming if `window.monaco` is reachable (verify at
+   runtime).
 
 ## Risks / constraints
 
