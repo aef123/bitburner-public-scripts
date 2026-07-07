@@ -1,14 +1,12 @@
 import { getDoc } from "ui/lib/dom";
 
 /**
- * Sidebar navigation driver — the ONE tier-2 module that drives the game's
- * hidden/visible nav DOM (used by ui/palette.js).
+ * Sidebar navigation driver for ui/palette.js.
  *
- * Reality checks from the skeptic review (see the plan doc): nav items have
- * NO stable ids, classes or aria labels — the only handle is their visible
- * text. Items inside a collapsed accordion section are UNMOUNTED
- * (Collapse unmountOnExit), and the drawer re-renders every game cycle — so
- * nothing here caches DOM nodes; every call re-queries.
+ * Nav items have NO stable ids, classes or aria labels — the only handle is
+ * their visible text. Items inside a collapsed accordion section are
+ * UNMOUNTED (Collapse unmountOnExit), and the drawer re-renders every game
+ * cycle — so nothing here caches DOM nodes; every call re-queries.
  *
  * Programmatic .click() works even on hidden elements: React 17 listens at
  * the root and the dispatched event bubbles from any node still in the DOM.
@@ -16,35 +14,6 @@ import { getDoc } from "ui/lib/dom";
 
 /** Section headers that toggle accordion groups rather than navigate. */
 export const SECTION_LABELS = new Set(["Hacking", "Character", "World", "Help"]);
-
-/** DOM event used to bring a custom ui/pages/* overlay to the front. */
-export const PAGE_SHOW_EVENT = "afaust-ui-page-show";
-/** Container for custom pages' rail icons (see overlay.registerPage). */
-export const RAIL_STRIP_ID = "afaust-ui-railstrip";
-
-export interface CustomPage {
-  label: string;
-  /** In-game script that renders this page. */
-  script: string;
-  /** Panel/mount id (registerPage id) — PAGE_SHOW_EVENT detail. */
-  panelId: string;
-  /** Rail-strip icon glyph. */
-  icon: string;
-}
-
-/**
- * The custom page registry: the palette's rail strip and Ctrl+K entries, and
- * the pages themselves (panel ids/titles), all read from here. These are
- * AUXILIARY dashboards — better ways to SEE things — opened via rail icons
- * or the palette. Stock pages are never intercepted or replaced: that
- * shadow-routing experiment produced endless edge cases against the game's
- * single-router design and was deliberately scaled back.
- */
-export const CUSTOM_PAGES: CustomPage[] = [
-  { label: "Dashboard", script: "ui/pages/dashboard.js", panelId: "afaust-ui-page-dashboard", icon: "▦" },
-  { label: "Active Scripts", script: "ui/pages/active-scripts.js", panelId: "afaust-ui-page-active-scripts", icon: "≡" },
-  { label: "Factions", script: "ui/pages/factions.js", panelId: "afaust-ui-page-factions", icon: "⚑" },
-];
 
 /**
  * Every standard game page and the accordion section it lives under, so the
@@ -91,8 +60,6 @@ export interface PageEntry {
   section: string | null;
   /** True when the page's nav item is mounted in the DOM right now. */
   mounted: boolean;
-  /** Set for running custom ui/pages/* overlays — navigation dispatches PAGE_SHOW_EVENT. */
-  customId?: string;
 }
 
 /** Live query of the drawer's list items (never cached). */
@@ -128,11 +95,6 @@ export function listAllPages(): PageEntry[] {
     if (item.isSection || known.has(item.label.toLowerCase())) continue;
     out.push({ label: item.label, section: null, mounted: true });
   }
-  // Every custom dashboard gets its own UI-tagged entry, alongside (not
-  // replacing) any same-named stock page.
-  for (const cp of CUSTOM_PAGES) {
-    out.push({ label: cp.label, section: "UI", mounted: true, customId: cp.panelId });
-  }
   return out;
 }
 
@@ -161,10 +123,6 @@ const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
  * exactly as found. Plain-promise async — safe to call from DOM handlers.
  */
 export async function navigateTo(entry: PageEntry): Promise<boolean> {
-  if (entry.customId) {
-    getDoc().dispatchEvent(new CustomEvent(PAGE_SHOW_EVENT, { detail: entry.customId }));
-    return true;
-  }
   if (clickNav(entry.label)) return true;
   if (!entry.section || !clickNav(entry.section)) return false;
   await delay(150); // let the Collapse mount its children

@@ -1,24 +1,21 @@
 import { NS } from "../../NetScriptDefinitions";
 import { removeAllUi } from "ui/lib/dom";
-import { BACKUP_FILE } from "ui/lib/theme";
 
 /**
- * Fully unload the scripts-only UI modernization:
+ * Unload everything ui/ ever did:
  *
  *   1. Kill every running ui/* script (except this one) — their atExit hooks
- *      unmount their own panels.
- *   2. Sweep the DOM for anything tagged by ui/lib/dom (injected styles,
- *      panels) and remove it — belt and suspenders for anything a killed
- *      script left behind.
- *   3. Restore the theme + styles saved in ui/theme-backup.txt (your ACTUAL
- *      settings from before ui/apply.js ran — not the game defaults). Falls
- *      back to ns.ui.resetTheme()/resetStyles() if the backup is missing.
- *      The backup is deleted so the next apply captures a fresh one.
- *
- * After this the game looks exactly as it did before ui/apply.js.
+ *      remove their own listeners/panels.
+ *   2. Sweep the DOM for anything tagged by ui/lib/dom and remove it.
+ *   3. If a theme backup from the (retired) skinning era exists
+ *      (ui/theme-backup.txt), restore the original theme + styles from it
+ *      and delete it. Without a backup the theme is left untouched — the
+ *      palette never modifies it.
  */
+
+const BACKUP_FILE = "ui/theme-backup.txt";
+
 export async function main(ns: NS): Promise<void> {
-  // 1) Kill resident UI scripts.
   let killed = 0;
   for (const p of ns.ps("home")) {
     if (p.filename.startsWith("ui/") && p.pid !== ns.pid) {
@@ -27,13 +24,11 @@ export async function main(ns: NS): Promise<void> {
     }
   }
   if (killed > 0) {
-    await ns.sleep(200); // let atExit handlers unmount their panels
+    await ns.sleep(200); // let atExit handlers finish
   }
 
-  // 2) Sweep every tagged DOM node.
   const swept = removeAllUi();
 
-  // 3) Restore the player's original theme/styles.
   if (ns.fileExists(BACKUP_FILE, "home")) {
     try {
       const backup = JSON.parse(ns.read(BACKUP_FILE)) as {
@@ -49,11 +44,7 @@ export async function main(ns: NS): Promise<void> {
       ns.ui.resetTheme();
       ns.ui.resetStyles();
     }
-  } else {
-    ns.ui.resetTheme();
-    ns.ui.resetStyles();
-    ns.tprint("No backup found — reset theme/styles to game defaults.");
   }
 
-  ns.tprint(`UI modernization unloaded (${killed} script(s) killed, ${swept} DOM node(s) removed).`);
+  ns.tprint(`UI unloaded (${killed} script(s) killed, ${swept} DOM node(s) removed).`);
 }

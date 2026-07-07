@@ -88,25 +88,6 @@ export function renderPanel(id: string, element: unknown): void {
 }
 
 /**
- * Insert (or replace) a tagged <style> element in document.head. Idempotent:
- * re-running a script replaces its previous CSS instead of stacking copies.
- */
-export function injectStyle(id: string, css: string): void {
-  const doc = getDoc();
-  doc.getElementById(id)?.remove();
-  const el = doc.createElement("style");
-  el.id = id;
-  el.setAttribute(UI_TAG, "style");
-  el.textContent = css;
-  doc.head.appendChild(el);
-}
-
-/** Remove one injected <style> by id. */
-export function removeStyle(id: string): void {
-  getDoc().getElementById(id)?.remove();
-}
-
-/**
  * Get-or-create a tagged container <div> on document.body for a React panel.
  * The caller renders into it with getReactDOM().render(element, container).
  */

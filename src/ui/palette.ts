@@ -1,65 +1,67 @@
 import { NS } from "../../NetScriptDefinitions";
-import { getDoc, getReact, h, injectStyle, renderPanel, uiDelay, unmountPanel } from "ui/lib/dom";
-import { CUSTOM_PAGES, CustomPage, listAllPages, navigateTo, PAGE_SHOW_EVENT, PageEntry, RAIL_STRIP_ID } from "ui/lib/nav";
-import { ensureRailButton } from "ui/lib/overlay";
-import { chromeCss, FONT_MONO, FONT_SANS, RAIL_STYLE_ID, railCss, STYLE_ID, TOKENS } from "ui/lib/theme";
+import { getDoc, getReact, h, renderPanel, uiDelay, unmountPanel } from "ui/lib/dom";
+import { listAllPages, navigateTo, PageEntry } from "ui/lib/nav";
 
 /**
- * ⌘K / Ctrl+K command palette (mockup 1A): fuzzy-jump to any game page.
- * Pure navigation — selecting an entry clicks the real (possibly reskinned)
- * sidebar item, so the game's own router does the work. Tier-2 by nature:
- * items are matched by their visible text; pages inside a collapsed sidebar
- * section are unmounted and won't appear until the section is expanded.
+ * Ctrl+K / ⌘K page-jump palette — the ONLY UI addition. Run it and leave it:
  *
- * Also the LAUNCHER for the custom ui/pages/* dashboards, so you never run
- * their scripts by hand:
- *   - keeps a persistent icon in the rail strip for every registered custom
- *     page — click = launch the page script if needed, else bring it to front;
- *   - palette entries tagged UI open them the same way.
- * Stock sidebar navigation is NEVER intercepted — the custom pages are
- * auxiliary dashboards beside the game's pages, not replacements.
+ *   run ui/palette.js
  *
- * Resident but tiny (no singularity). Kill it (or run ui/reset.js) to remove;
- * listeners, panel and strip buttons are cleaned up via ns.atExit.
+ * Fuzzy-search every game page (including ones inside collapsed sidebar
+ * sections and unlockable mechanics like Gang/Corporation — those navigate
+ * only once available) and jump by clicking the real sidebar item, so the
+ * game's own router does all the work. Nothing else is modified: no theme
+ * changes, no skinning, no custom pages. Styled from YOUR current game theme
+ * (ns.ui.getTheme), read fresh each time it opens.
+ *
+ * Kill the script to remove it — the listener and panel clean up via
+ * ns.atExit. It survives game reloads (running scripts restart from the
+ * save).
  *
  * Keys: Ctrl+K / ⌘K open · Esc close · ↑↓ select · Enter navigate.
  */
 
 const PALETTE_ID = "afaust-ui-palette";
 
-/** Launch a custom page's script, or just bring it to front if running. */
-function openCustomPage(ns: NS, cp: CustomPage): void {
-  if (ns.ps("home").some((p) => p.filename === cp.script)) {
-    getDoc().dispatchEvent(new CustomEvent(PAGE_SHOW_EVENT, { detail: cp.panelId }));
-  } else if (ns.run(cp.script) === 0) {
-    ns.tprint(`WARN: not enough home RAM to launch ${cp.script}.`);
-  }
+/** Colors pulled from the player's CURRENT game theme. */
+interface Skin {
+  bg: string;
+  inputBg: string;
+  text: string;
+  secondary: string;
+  faint: string;
+  selectedBg: string;
+  border: string;
+  accent: string;
+  font: string;
+}
+
+function currentSkin(ns: NS): Skin {
+  const t = ns.ui.getTheme();
+  return {
+    bg: t.backgroundsecondary,
+    inputBg: t.backgroundprimary,
+    text: t.primary,
+    secondary: t.secondary,
+    faint: t.secondarydark,
+    selectedBg: t.button,
+    border: t.welllight,
+    accent: t.info,
+    font: ns.ui.getStyles().fontFamily,
+  };
 }
 
 export async function main(ns: NS): Promise<void> {
   ns.disableLog("ALL");
 
-  // String-typed so apply.js can pass explicit values (bool ns.flags are
-  // valueless switches — "--css false" would misparse).
-  const flags = ns.flags([
-    ["css", "true"],
-    ["rail", "true"],
-  ]);
-
-  // PERSISTENCE: running scripts are saved and auto-restart when the game
-  // loads, but injected CSS does not survive a reload. The palette is the
-  // resident piece, so it re-injects the stylesheets on startup — after a
-  // reload the whole UI comes back without re-running ui/apply.js.
-  if (flags.css !== "false") injectStyle(STYLE_ID, chromeCss());
-  if (flags.rail !== "false") injectStyle(RAIL_STYLE_ID, railCss());
-
   let visible = false;
 
   const render = (): void => {
-    renderPanel(
-      PALETTE_ID,
-      visible ? h(Palette, { onDone: hide, openCustom: (cp: CustomPage) => openCustomPage(ns, cp) }) : h("div", null),
-    );
+    // Skin read at each open so theme changes are picked up. getTheme is a
+    // synchronous 0 GB call and the main loop idles on a PLAIN delay (never
+    // ns.sleep), so calling ns from this handler can't hit the game's
+    // no-concurrent-ns-calls rule.
+    renderPanel(PALETTE_ID, visible ? h(Palette, { onDone: hide, skin: currentSkin(ns) }) : h("div", null));
   };
   const hide = (): void => {
     visible = false;
@@ -79,55 +81,34 @@ export async function main(ns: NS): Promise<void> {
   };
 
   const doc = getDoc();
-  const ownedButtons: string[] = [];
-  // Cleanup FIRST (review rule): if anything below throws, atExit still sweeps.
+  // Cleanup FIRST: if anything below throws, atExit still sweeps.
   ns.atExit(() => {
     doc.removeEventListener("keydown", onKeyDown, true);
-    for (const id of ownedButtons) doc.getElementById(`${id}-railbtn`)?.remove();
-    const strip = doc.getElementById(RAIL_STRIP_ID);
-    if (strip && strip.childElementCount === 0) strip.remove();
     unmountPanel(PALETTE_ID);
   });
   doc.addEventListener("keydown", onKeyDown, true);
-
-  // Persistent launcher icons for every custom page.
-  for (const cp of CUSTOM_PAGES) {
-    if (ensureRailButton(cp.panelId, cp.label, cp.icon, () => openCustomPage(ns, cp))) {
-      ownedButtons.push(cp.panelId);
-    }
-  }
   render();
 
-  ns.print("palette ready — Ctrl+K / ⌘K to jump to any page; rail icons launch custom pages.");
-  // Idle on a PLAIN delay, never ns.sleep — handlers call ns.run/ns.ps, and a
-  // concurrent ns.sleep would make those throw and kill this script (which is
-  // exactly "the palette worked once, then everything vanished").
+  ns.print("palette ready — Ctrl+K / ⌘K to jump to any page.");
   while (true) {
-    await uiDelay(1000);
+    await uiDelay(1000); // all work happens in DOM event handlers
   }
 }
 
 /** The palette overlay. Refreshes the nav list every time it opens. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function Palette(props: { onDone: () => void; openCustom: (cp: CustomPage) => void }): any {
+function Palette(props: { onDone: () => void; skin: Skin }): any {
   const react = getReact();
   const [query, setQuery] = react.useState("") as [string, (v: string) => void];
   const [sel, setSel] = react.useState(0) as [number, (v: number) => void];
+  const s = props.skin;
 
-  // Full catalog (collapsed sections' pages included) + running custom pages.
-  const pages = listAllPages();
   const q = query.toLowerCase();
-  const matches = pages.filter((p) => p.label.toLowerCase().includes(q));
+  const matches = listAllPages().filter((p) => p.label.toLowerCase().includes(q));
   const selected = Math.min(sel, Math.max(0, matches.length - 1));
 
   const go = (entry: PageEntry): void => {
     props.onDone();
-    // UI-tagged entries are our dashboards; everything else is stock nav.
-    const cp = entry.customId ? CUSTOM_PAGES.find((p) => p.panelId === entry.customId) : undefined;
-    if (cp) {
-      props.openCustom(cp);
-      return;
-    }
     void navigateTo(entry).then((ok) => {
       if (!ok) {
         // Locked mechanic or a game update changed the drawer.
@@ -143,12 +124,13 @@ function Palette(props: { onDone: () => void; openCustom: (cp: CustomPage) => vo
       style: {
         position: "fixed",
         inset: 0,
-        zIndex: 1295, // above our pages (1290), still below game dialogs (1300)
-        background: "rgba(4,6,10,0.55)",
+        zIndex: 1290, // above content/drawer (1200), below game dialogs (1300)
+        background: "rgba(0,0,0,0.5)",
         display: "flex",
         justifyContent: "center",
         alignItems: "flex-start",
         paddingTop: "14vh",
+        fontFamily: s.font,
       },
       onClick: props.onDone,
     },
@@ -158,12 +140,10 @@ function Palette(props: { onDone: () => void; openCustom: (cp: CustomPage) => vo
         onClick: (e: Event) => e.stopPropagation(),
         style: {
           width: "420px",
-          background: TOKENS.bgPanel,
-          border: `1px solid ${TOKENS.borderFocus}`,
-          borderRadius: "10px",
+          background: s.bg,
+          border: `1px solid ${s.border}`,
           overflow: "hidden",
           boxShadow: "0 12px 40px rgba(0,0,0,0.6)",
-          fontFamily: FONT_SANS,
         },
       },
       h("input", {
@@ -189,14 +169,14 @@ function Palette(props: { onDone: () => void; openCustom: (cp: CustomPage) => vo
         style: {
           width: "100%",
           boxSizing: "border-box",
-          background: TOKENS.bgPanelDeep,
-          color: TOKENS.textPrimary,
+          background: s.inputBg,
+          color: s.text,
           border: "none",
-          borderBottom: `1px solid ${TOKENS.borderDefault}`,
+          borderBottom: `1px solid ${s.border}`,
           outline: "none",
           padding: "12px 14px",
           fontSize: "14px",
-          fontFamily: FONT_SANS,
+          fontFamily: s.font,
         },
       }),
       h(
@@ -214,32 +194,20 @@ function Palette(props: { onDone: () => void; openCustom: (cp: CustomPage) => vo
                 justifyContent: "space-between",
                 alignItems: "baseline",
                 padding: "7px 10px",
-                borderRadius: "6px",
                 cursor: "pointer",
-                background: i === selected ? TOKENS.bgActive : "transparent",
-                color: i === selected ? TOKENS.textPrimary : m.mounted ? TOKENS.textBody : TOKENS.textTertiary,
+                background: i === selected ? s.selectedBg : "transparent",
+                color: m.mounted ? s.text : s.secondary,
                 fontSize: "12.5px",
               },
             },
             h("span", null, m.label),
             m.section
-              ? h(
-                  "span",
-                  {
-                    style: {
-                      color: m.section === "UI" ? TOKENS.cyan : TOKENS.textFaint,
-                      fontFamily: FONT_MONO,
-                      fontSize: "9px",
-                      letterSpacing: "0.1em",
-                    },
-                  },
-                  m.section.toUpperCase(),
-                )
+              ? h("span", { style: { color: s.faint, fontSize: "9.5px", letterSpacing: "0.1em" } }, m.section.toUpperCase())
               : null,
           ),
         ),
         matches.length === 0
-          ? h("div", { style: { padding: "10px", color: TOKENS.textTertiary, fontSize: "12px" } }, "No matching page")
+          ? h("div", { style: { padding: "10px", color: s.secondary, fontSize: "12px" } }, "No matching page")
           : null,
       ),
       h(
@@ -247,9 +215,8 @@ function Palette(props: { onDone: () => void; openCustom: (cp: CustomPage) => vo
         {
           style: {
             padding: "6px 12px",
-            borderTop: `1px solid ${TOKENS.borderDefault}`,
-            color: TOKENS.textFaint,
-            fontFamily: FONT_MONO,
+            borderTop: `1px solid ${s.border}`,
+            color: s.faint,
             fontSize: "10px",
           },
         },
