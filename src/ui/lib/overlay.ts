@@ -116,7 +116,19 @@ export function registerPage(ns: NS, id: string, title: string, icon: string): P
     }
   };
 
+  // The game can take the whole screen without a sidebar click (Focus work
+  // from the Overview, infiltration, BitVerse) — it hides the sidebar when it
+  // does. Watch for that and get out of the way immediately. Plain timer, no
+  // ns calls.
+  const drawerWatch = setInterval(() => {
+    if (visible && !doc.querySelector(".MuiDrawer-paper")) {
+      visible = false;
+      paint();
+    }
+  }, 300);
+
   ns.atExit(() => {
+    clearInterval(drawerWatch);
     doc.removeEventListener("click", onDocClick, true);
     doc.removeEventListener(PAGE_SHOW_EVENT, onShow);
     if (createdButton) {
