@@ -27,6 +27,44 @@ export interface PageHandle {
   render: (subtitle: string, body: El) => void;
 }
 
+/** Get-or-create the rail strip (the custom pages' "side panel links"). */
+export function ensureStrip(): HTMLElement {
+  const doc = getDoc();
+  let strip = doc.getElementById(RAIL_STRIP_ID);
+  if (!strip) {
+    strip = doc.createElement("div");
+    strip.id = RAIL_STRIP_ID;
+    strip.setAttribute("data-afaust-ui", "panel");
+    strip.style.cssText =
+      `position:fixed;left:8px;bottom:12px;width:48px;z-index:1250;display:flex;` +
+      `flex-direction:column;gap:6px;`;
+    doc.body.appendChild(strip);
+  }
+  return strip;
+}
+
+/**
+ * Add a rail-strip icon button for a custom page if one doesn't already
+ * exist. Returns true when this call created it (the caller then owns its
+ * removal); false when it already existed (someone else owns it).
+ */
+export function ensureRailButton(panelId: string, label: string, icon: string, onclick: () => void): boolean {
+  const doc = getDoc();
+  if (doc.getElementById(`${panelId}-railbtn`)) return false;
+  const btn = doc.createElement("button");
+  btn.id = `${panelId}-railbtn`;
+  btn.setAttribute("data-page-id", panelId);
+  btn.setAttribute("data-page-label", label);
+  btn.title = label;
+  btn.textContent = icon;
+  btn.style.cssText =
+    `width:48px;height:40px;border-radius:8px;background:${TOKENS.bgActive};` +
+    `color:${TOKENS.cyan};border:1px solid ${TOKENS.borderAccent};cursor:pointer;font-size:16px;`;
+  btn.onclick = onclick;
+  ensureStrip().appendChild(btn);
+  return true;
+}
+
 /**
  * Make an overlay behave like "just another page": registers an icon button
  * in a strip docked beneath the icon rail, hides the overlay whenever the
@@ -78,37 +116,23 @@ export function registerPage(ns: NS, id: string, title: string, icon: string): P
   ns.atExit(() => {
     doc.removeEventListener("click", onDocClick, true);
     doc.removeEventListener(PAGE_SHOW_EVENT, onShow);
-    doc.getElementById(`${id}-railbtn`)?.remove();
-    const strip = doc.getElementById(RAIL_STRIP_ID);
-    if (strip && strip.childElementCount === 0) strip.remove();
+    if (createdButton) {
+      doc.getElementById(`${id}-railbtn`)?.remove();
+      const strip = doc.getElementById(RAIL_STRIP_ID);
+      if (strip && strip.childElementCount === 0) strip.remove();
+    }
     unmountPanel(id);
   });
   doc.addEventListener("click", onDocClick, true);
   doc.addEventListener(PAGE_SHOW_EVENT, onShow);
 
   // Rail icon (plain DOM in OUR strip — never inside React's containers).
-  let strip = doc.getElementById(RAIL_STRIP_ID);
-  if (!strip) {
-    strip = doc.createElement("div");
-    strip.id = RAIL_STRIP_ID;
-    strip.setAttribute("data-afaust-ui", "panel");
-    strip.style.cssText =
-      `position:fixed;left:8px;bottom:12px;width:48px;z-index:1250;display:flex;` +
-      `flex-direction:column;gap:6px;`;
-    doc.body.appendChild(strip);
-  }
-  doc.getElementById(`${id}-railbtn`)?.remove();
-  const btn = doc.createElement("button");
-  btn.id = `${id}-railbtn`;
-  btn.setAttribute("data-page-id", id);
-  btn.setAttribute("data-page-label", title);
-  btn.title = title;
-  btn.textContent = icon;
-  btn.style.cssText =
-    `width:48px;height:40px;border-radius:8px;background:${TOKENS.bgActive};` +
-    `color:${TOKENS.cyan};border:1px solid ${TOKENS.borderAccent};cursor:pointer;font-size:16px;`;
-  btn.onclick = () => doc.dispatchEvent(new CustomEvent(PAGE_SHOW_EVENT, { detail: id }));
-  strip.appendChild(btn);
+  // The palette usually owns these buttons (its launch-or-show onclick covers
+  // both cases); this only creates one when the page runs without the palette,
+  // and only removes it on exit if it created it.
+  const createdButton = ensureRailButton(id, title, icon, () =>
+    doc.dispatchEvent(new CustomEvent(PAGE_SHOW_EVENT, { detail: id })),
+  );
 
   // Take the front on launch (hides any other custom page).
   doc.dispatchEvent(new CustomEvent(PAGE_SHOW_EVENT, { detail: id }));

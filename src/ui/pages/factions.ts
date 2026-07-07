@@ -47,7 +47,7 @@ export async function main(ns: NS): Promise<void> {
     return;
   }
 
-  const page = registerPage(ns, PANEL_ID, "Factions (ui)", "⚑");
+  const page = registerPage(ns, PANEL_ID, "Factions", "⚑");
   const expanded = new Set<string>();
 
   while (!page.isClosed()) {

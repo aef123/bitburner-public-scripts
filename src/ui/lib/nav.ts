@@ -22,6 +22,34 @@ export const PAGE_SHOW_EVENT = "afaust-ui-page-show";
 /** Container for custom pages' rail icons (see overlay.registerPage). */
 export const RAIL_STRIP_ID = "afaust-ui-railstrip";
 
+export interface CustomPage {
+  label: string;
+  /** In-game script that renders this page. */
+  script: string;
+  /** Panel/mount id (registerPage id) — PAGE_SHOW_EVENT detail. */
+  panelId: string;
+  /** Rail-strip icon glyph. */
+  icon: string;
+  /** Stock sidebar label this page replaces (clicks rerouted), if any. */
+  replaces: string | null;
+}
+
+/**
+ * The custom page registry: the palette's rail strip, sidebar rerouting, and
+ * the pages themselves (panel ids/titles) all read from here.
+ */
+export const CUSTOM_PAGES: CustomPage[] = [
+  { label: "Dashboard", script: "ui/pages/dashboard.js", panelId: "afaust-ui-page-dashboard", icon: "▦", replaces: null },
+  {
+    label: "Active Scripts",
+    script: "ui/pages/active-scripts.js",
+    panelId: "afaust-ui-page-active-scripts",
+    icon: "≡",
+    replaces: "Active Scripts",
+  },
+  { label: "Factions", script: "ui/pages/factions.js", panelId: "afaust-ui-page-factions", icon: "⚑", replaces: "Factions" },
+];
+
 /**
  * Every standard game page and the accordion section it lives under, so the
  * palette can offer pages whose section is currently collapsed (their DOM is
@@ -104,14 +132,11 @@ export function listAllPages(): PageEntry[] {
     if (item.isSection || known.has(item.label.toLowerCase())) continue;
     out.push({ label: item.label, section: null, mounted: true });
   }
-  // Running custom overlay pages (their rail-strip buttons carry the metadata).
-  for (const btn of getDoc().querySelectorAll(`#${RAIL_STRIP_ID} [data-page-id]`)) {
-    out.push({
-      label: btn.getAttribute("data-page-label") ?? "?",
-      section: "UI",
-      mounted: true,
-      customId: btn.getAttribute("data-page-id") ?? undefined,
-    });
+  // Custom pages that don't shadow a stock label (e.g. Dashboard) get their
+  // own entries; shadowing ones route through their stock entry (the palette
+  // maps those to the custom version).
+  for (const cp of CUSTOM_PAGES) {
+    if (cp.replaces === null) out.push({ label: cp.label, section: "UI", mounted: true, customId: cp.panelId });
   }
   return out;
 }

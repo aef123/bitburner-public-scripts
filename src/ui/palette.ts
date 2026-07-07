@@ -1,6 +1,7 @@
 import { NS } from "../../NetScriptDefinitions";
 import { getDoc, getReact, h, renderPanel, unmountPanel } from "ui/lib/dom";
-import { listAllPages, navigateTo, PageEntry } from "ui/lib/nav";
+import { CUSTOM_PAGES, CustomPage, listAllPages, navigateTo, PAGE_SHOW_EVENT, PageEntry, RAIL_STRIP_ID, SECTION_LABELS } from "ui/lib/nav";
+import { ensureRailButton } from "ui/lib/overlay";
 import { FONT_MONO, FONT_SANS, TOKENS } from "ui/lib/theme";
 
 /**
@@ -10,13 +11,31 @@ import { FONT_MONO, FONT_SANS, TOKENS } from "ui/lib/theme";
  * items are matched by their visible text; pages inside a collapsed sidebar
  * section are unmounted and won't appear until the section is expanded.
  *
+ * Also the LAUNCHER for the custom ui/pages/* overlays, so you never run
+ * their scripts by hand:
+ *   - keeps a persistent icon in the rail strip for every registered custom
+ *     page — click = launch the page script if needed, else bring it to front;
+ *   - palette entries for those pages route the same way;
+ *   - clicks on stock sidebar items a custom page REPLACES (Active Scripts,
+ *     Factions) are intercepted and open the custom version instead —
+ *     shift+click bypasses to the stock page.
+ *
  * Resident but tiny (no singularity). Kill it (or run ui/reset.js) to remove;
- * the keydown listener and panel are cleaned up via ns.atExit.
+ * listeners, panel and strip buttons are cleaned up via ns.atExit.
  *
  * Keys: Ctrl+K / ⌘K open · Esc close · ↑↓ select · Enter navigate.
  */
 
 const PALETTE_ID = "afaust-ui-palette";
+
+/** Launch a custom page's script, or just bring it to front if running. */
+function openCustomPage(ns: NS, cp: CustomPage): void {
+  if (ns.ps("home").some((p) => p.filename === cp.script)) {
+    getDoc().dispatchEvent(new CustomEvent(PAGE_SHOW_EVENT, { detail: cp.panelId }));
+  } else if (ns.run(cp.script) === 0) {
+    ns.tprint(`WARN: not enough home RAM to launch ${cp.script}.`);
+  }
+}
 
 export async function main(ns: NS): Promise<void> {
   ns.disableLog("ALL");
@@ -24,7 +43,10 @@ export async function main(ns: NS): Promise<void> {
   let visible = false;
 
   const render = (): void => {
-    renderPanel(PALETTE_ID, visible ? h(Palette, { onDone: hide }) : h("div", null));
+    renderPanel(
+      PALETTE_ID,
+      visible ? h(Palette, { onDone: hide, openCustom: (cp: CustomPage) => openCustomPage(ns, cp) }) : h("div", null),
+    );
   };
   const hide = (): void => {
     visible = false;
@@ -43,16 +65,45 @@ export async function main(ns: NS): Promise<void> {
     }
   };
 
+  // Reroute trusted clicks on replaced stock sidebar items to the custom
+  // pages (shift+click passes through to the stock page; programmatic clicks
+  // — e.g. our own navigateTo — are untrusted and pass through too).
+  const onNavClick = (e: MouseEvent): void => {
+    if (!e.isTrusted || e.shiftKey) return;
+    const item = (e.target as HTMLElement | null)?.closest?.(".MuiDrawer-paper .MuiListItem-root");
+    if (!item) return;
+    const label = (item.textContent ?? "").replace(/\d+$/, "").trim();
+    if (SECTION_LABELS.has(label)) return;
+    const cp = CUSTOM_PAGES.find((p) => p.replaces === label);
+    if (!cp) return;
+    e.preventDefault();
+    e.stopPropagation();
+    openCustomPage(ns, cp);
+  };
+
   const doc = getDoc();
+  const ownedButtons: string[] = [];
   // Cleanup FIRST (review rule): if anything below throws, atExit still sweeps.
   ns.atExit(() => {
     doc.removeEventListener("keydown", onKeyDown, true);
+    doc.removeEventListener("click", onNavClick, true);
+    for (const id of ownedButtons) doc.getElementById(`${id}-railbtn`)?.remove();
+    const strip = doc.getElementById(RAIL_STRIP_ID);
+    if (strip && strip.childElementCount === 0) strip.remove();
     unmountPanel(PALETTE_ID);
   });
   doc.addEventListener("keydown", onKeyDown, true);
+  doc.addEventListener("click", onNavClick, true);
+
+  // Persistent launcher icons for every custom page.
+  for (const cp of CUSTOM_PAGES) {
+    if (ensureRailButton(cp.panelId, cp.label, cp.icon, () => openCustomPage(ns, cp))) {
+      ownedButtons.push(cp.panelId);
+    }
+  }
   render();
 
-  ns.print("palette ready — Ctrl+K / ⌘K to jump to any page.");
+  ns.print("palette ready — Ctrl+K / ⌘K to jump to any page; rail icons launch custom pages.");
   while (true) {
     await ns.sleep(60_000); // all work happens in DOM event handlers
   }
@@ -60,7 +111,7 @@ export async function main(ns: NS): Promise<void> {
 
 /** The palette overlay. Refreshes the nav list every time it opens. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-function Palette(props: { onDone: () => void }): any {
+function Palette(props: { onDone: () => void; openCustom: (cp: CustomPage) => void }): any {
   const react = getReact();
   const [query, setQuery] = react.useState("") as [string, (v: string) => void];
   const [sel, setSel] = react.useState(0) as [number, (v: number) => void];
@@ -73,6 +124,12 @@ function Palette(props: { onDone: () => void }): any {
 
   const go = (entry: PageEntry): void => {
     props.onDone();
+    // Prefer the custom version when one replaces (or is) this page.
+    const cp = CUSTOM_PAGES.find((p) => p.replaces === entry.label || (entry.customId && p.panelId === entry.customId));
+    if (cp) {
+      props.openCustom(cp);
+      return;
+    }
     void navigateTo(entry).then((ok) => {
       if (!ok) {
         // Locked mechanic or a game update changed the drawer.
