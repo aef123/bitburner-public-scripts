@@ -1,6 +1,6 @@
 import { NS } from "../../../NetScriptDefinitions";
-import { h, renderPanel, unmountPanel } from "ui/lib/dom";
-import { bar, button, card, pageShell } from "ui/lib/overlay";
+import { h } from "ui/lib/dom";
+import { bar, button, card, registerPage } from "ui/lib/overlay";
 import { FONT_MONO, FONT_SANS, TOKENS } from "ui/lib/theme";
 
 /**
@@ -47,11 +47,14 @@ export async function main(ns: NS): Promise<void> {
     return;
   }
 
-  let closed = false;
+  const page = registerPage(ns, PANEL_ID, "Factions (ui)", "⚑");
   const expanded = new Set<string>();
-  ns.atExit(() => unmountPanel(PANEL_ID));
 
-  while (!closed) {
+  while (!page.isClosed()) {
+    if (!page.isVisible()) {
+      await ns.sleep(500); // hidden — skip the singularity sweep
+      continue;
+    }
     const player = ns.getPlayer();
     const owned = new Set(ns.singularity.getOwnedAugmentations(true));
     const factions: FactionInfo[] = player.factions.map((name) => {
@@ -73,14 +76,11 @@ export async function main(ns: NS): Promise<void> {
     // Closest-to-next-unlock first (mock's default sort); fully-unlocked last.
     factions.sort((a, b) => rankKey(a) - rankKey(b));
 
-    renderPanel(
-      PANEL_ID,
-      pageShell(
-        "Factions",
-        `${factions.length} joined · ${owned.size} augmentations owned/queued`,
-        () => {
-          closed = true;
-        },
+    page.render(
+      `${factions.length} joined · ${owned.size} augmentations owned/queued`,
+      h(
+        "div",
+        null,
         ...factions.map((f) => factionCard(ns, f, player.money, expanded)),
         factions.length === 0
           ? card(null, h("span", { style: { color: TOKENS.textSecondary } }, "No factions joined yet."))

@@ -1,6 +1,6 @@
 import { NS } from "../../../NetScriptDefinitions";
-import { h, renderPanel, unmountPanel } from "ui/lib/dom";
-import { bar, button, card, eyebrow, pageShell, stackedBar } from "ui/lib/overlay";
+import { h } from "ui/lib/dom";
+import { bar, button, card, eyebrow, registerPage, stackedBar } from "ui/lib/overlay";
 import { FONT_MONO, TOKENS } from "ui/lib/theme";
 import { walkServers } from "shared/serverWalker";
 
@@ -38,11 +38,14 @@ interface ServerGroup {
 export async function main(ns: NS): Promise<void> {
   ns.disableLog("ALL");
 
-  let closed = false;
+  const page = registerPage(ns, PANEL_ID, "Active Scripts", "≡");
   const collapsed = new Set<string>();
-  ns.atExit(() => unmountPanel(PANEL_ID));
 
-  while (!closed) {
+  while (!page.isClosed()) {
+    if (!page.isVisible()) {
+      await ns.sleep(500); // hidden behind a real page — skip the fleet walk
+      continue;
+    }
     const groups = collectGroups(ns);
     const totalMax = groups.reduce((a, g) => a + g.max, 0);
     const totalUsed = groups.reduce((a, g) => a + g.used, 0);
@@ -52,15 +55,12 @@ export async function main(ns: NS): Promise<void> {
     const kindColor = { home: TOKENS.cyan, cloud: "#3aa3c4", network: "#2b7f9e" } as const;
     const segments = groups.map((g) => ({ frac: totalMax > 0 ? g.used / totalMax : 0, color: kindColor[g.kind] }));
 
-    renderPanel(
-      PANEL_ID,
-      pageShell(
-        "Active Scripts",
-        `${totalScripts} scripts · ${ns.format.ram(totalUsed)} / ${ns.format.ram(totalMax)} · ` +
-          `$${ns.format.number(totalIncome)}/s`,
-        () => {
-          closed = true;
-        },
+    page.render(
+      `${totalScripts} scripts · ${ns.format.ram(totalUsed)} / ${ns.format.ram(totalMax)} · ` +
+        `$${ns.format.number(totalIncome)}/s`,
+      h(
+        "div",
+        null,
         card(
           { style: { marginBottom: "14px" } },
           eyebrow("NETWORK RAM"),

@@ -1,6 +1,6 @@
 import { NS } from "../../NetScriptDefinitions";
 import { getDoc, getReact, h, renderPanel, unmountPanel } from "ui/lib/dom";
-import { clickNav, listNavItems } from "ui/lib/nav";
+import { listAllPages, navigateTo, PageEntry } from "ui/lib/nav";
 import { FONT_MONO, FONT_SANS, TOKENS } from "ui/lib/theme";
 
 /**
@@ -65,18 +65,21 @@ function Palette(props: { onDone: () => void }): any {
   const [query, setQuery] = react.useState("") as [string, (v: string) => void];
   const [sel, setSel] = react.useState(0) as [number, (v: number) => void];
 
-  const pages = listNavItems().filter((i) => !i.isSection);
+  // Full catalog (collapsed sections' pages included) + running custom pages.
+  const pages = listAllPages();
   const q = query.toLowerCase();
   const matches = pages.filter((p) => p.label.toLowerCase().includes(q));
   const selected = Math.min(sel, Math.max(0, matches.length - 1));
 
-  const go = (label: string): void => {
-    if (!clickNav(label)) {
-      // Game update or collapsed section — never strand the user silently.
-      // eslint-disable-next-line no-console
-      console.warn(`ui/palette: could not find nav item "${label}" — navigate manually.`);
-    }
+  const go = (entry: PageEntry): void => {
     props.onDone();
+    void navigateTo(entry).then((ok) => {
+      if (!ok) {
+        // Locked mechanic or a game update changed the drawer.
+        // eslint-disable-next-line no-console
+        console.warn(`ui/palette: could not navigate to "${entry.label}" (locked or renamed).`);
+      }
+    });
   };
 
   return h(
@@ -125,7 +128,7 @@ function Palette(props: { onDone: () => void }): any {
             setSel(Math.max(selected - 1, 0));
           } else if (e.key === "Enter" && matches[selected]) {
             e.preventDefault();
-            go(matches[selected].label);
+            go(matches[selected]);
           }
         },
         style: {
@@ -149,18 +152,35 @@ function Palette(props: { onDone: () => void }): any {
             "div",
             {
               key: m.label,
-              onClick: () => go(m.label),
+              onClick: () => go(m),
               onMouseEnter: () => setSel(i),
               style: {
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "baseline",
                 padding: "7px 10px",
                 borderRadius: "6px",
                 cursor: "pointer",
                 background: i === selected ? TOKENS.bgActive : "transparent",
-                color: i === selected ? TOKENS.textPrimary : TOKENS.textBody,
+                color: i === selected ? TOKENS.textPrimary : m.mounted ? TOKENS.textBody : TOKENS.textTertiary,
                 fontSize: "12.5px",
               },
             },
-            m.label,
+            h("span", null, m.label),
+            m.section
+              ? h(
+                  "span",
+                  {
+                    style: {
+                      color: m.section === "UI" ? TOKENS.cyan : TOKENS.textFaint,
+                      fontFamily: FONT_MONO,
+                      fontSize: "9px",
+                      letterSpacing: "0.1em",
+                    },
+                  },
+                  m.section.toUpperCase(),
+                )
+              : null,
           ),
         ),
         matches.length === 0

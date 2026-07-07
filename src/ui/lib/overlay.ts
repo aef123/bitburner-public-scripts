@@ -1,4 +1,6 @@
-import { h } from "ui/lib/dom";
+import { NS } from "../../../NetScriptDefinitions";
+import { getDoc, h, renderPanel, unmountPanel } from "ui/lib/dom";
+import { PAGE_SHOW_EVENT, RAIL_STRIP_ID, SECTION_LABELS } from "ui/lib/nav";
 import { FONT_MONO, FONT_SANS, TOKENS } from "ui/lib/theme";
 
 /**
@@ -15,6 +17,112 @@ export const PAGE_Z = 1290;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type El = any;
+
+export interface PageHandle {
+  /** False once the user hit ✕ — the page's main loop should exit. */
+  isClosed: () => boolean;
+  /** False while the page is hidden behind a real game page. */
+  isVisible: () => boolean;
+  /** Supply this refresh's subtitle + body; painted only when visible. */
+  render: (subtitle: string, body: El) => void;
+}
+
+/**
+ * Make an overlay behave like "just another page": registers an icon button
+ * in a strip docked beneath the icon rail, hides the overlay whenever the
+ * player navigates via the REAL sidebar (so game pages show through), and
+ * brings it back when its rail icon is clicked or the palette selects it
+ * (PAGE_SHOW_EVENT — which also hides any OTHER custom page, so overlays
+ * never stack invisibly). ✕ closes for real: the page script exits and its
+ * icon disappears. All listeners/DOM are torn down via ns.atExit, which is
+ * registered before anything is mounted.
+ */
+export function registerPage(ns: NS, id: string, title: string, icon: string): PageHandle {
+  const doc = getDoc();
+  let visible = true;
+  let closed = false;
+  let lastSubtitle = "";
+  let lastBody: El = null;
+
+  const paint = (): void => {
+    renderPanel(
+      id,
+      visible && !closed
+        ? pageShell(title, lastSubtitle, () => {
+            closed = true;
+            paint();
+          }, lastBody)
+        : h("div", null),
+    );
+  };
+
+  // Real-sidebar navigation hides the overlay (section headers only toggle).
+  const onDocClick = (e: MouseEvent): void => {
+    const item = (e.target as HTMLElement | null)?.closest?.(".MuiDrawer-paper .MuiListItem-root");
+    if (!item) return;
+    const label = (item.textContent ?? "").replace(/\d+$/, "").trim();
+    if (SECTION_LABELS.has(label)) return;
+    if (visible) {
+      visible = false;
+      paint();
+    }
+  };
+  const onShow = (e: Event): void => {
+    const wanted = (e as CustomEvent).detail === id;
+    if (visible !== wanted) {
+      visible = wanted;
+      paint();
+    }
+  };
+
+  ns.atExit(() => {
+    doc.removeEventListener("click", onDocClick, true);
+    doc.removeEventListener(PAGE_SHOW_EVENT, onShow);
+    doc.getElementById(`${id}-railbtn`)?.remove();
+    const strip = doc.getElementById(RAIL_STRIP_ID);
+    if (strip && strip.childElementCount === 0) strip.remove();
+    unmountPanel(id);
+  });
+  doc.addEventListener("click", onDocClick, true);
+  doc.addEventListener(PAGE_SHOW_EVENT, onShow);
+
+  // Rail icon (plain DOM in OUR strip — never inside React's containers).
+  let strip = doc.getElementById(RAIL_STRIP_ID);
+  if (!strip) {
+    strip = doc.createElement("div");
+    strip.id = RAIL_STRIP_ID;
+    strip.setAttribute("data-afaust-ui", "panel");
+    strip.style.cssText =
+      `position:fixed;left:8px;bottom:12px;width:48px;z-index:1250;display:flex;` +
+      `flex-direction:column;gap:6px;`;
+    doc.body.appendChild(strip);
+  }
+  doc.getElementById(`${id}-railbtn`)?.remove();
+  const btn = doc.createElement("button");
+  btn.id = `${id}-railbtn`;
+  btn.setAttribute("data-page-id", id);
+  btn.setAttribute("data-page-label", title);
+  btn.title = title;
+  btn.textContent = icon;
+  btn.style.cssText =
+    `width:48px;height:40px;border-radius:8px;background:${TOKENS.bgActive};` +
+    `color:${TOKENS.cyan};border:1px solid ${TOKENS.borderAccent};cursor:pointer;font-size:16px;`;
+  btn.onclick = () => doc.dispatchEvent(new CustomEvent(PAGE_SHOW_EVENT, { detail: id }));
+  strip.appendChild(btn);
+
+  // Take the front on launch (hides any other custom page).
+  doc.dispatchEvent(new CustomEvent(PAGE_SHOW_EVENT, { detail: id }));
+
+  return {
+    isClosed: () => closed,
+    isVisible: () => visible && !closed,
+    render: (subtitle: string, body: El): void => {
+      lastSubtitle = subtitle;
+      lastBody = body;
+      paint();
+    },
+  };
+}
 
 /** Full page frame: title bar with ✕ (calls onClose), scrollable body. */
 export function pageShell(title: string, subtitle: string, onClose: () => void, ...children: El[]): El {

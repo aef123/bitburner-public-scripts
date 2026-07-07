@@ -1,6 +1,6 @@
 import { NS } from "../../../NetScriptDefinitions";
-import { h, renderPanel, unmountPanel } from "ui/lib/dom";
-import { bar, card, eyebrow, pageShell, stackedBar, statRow } from "ui/lib/overlay";
+import { h } from "ui/lib/dom";
+import { bar, card, eyebrow, registerPage, stackedBar, statRow } from "ui/lib/overlay";
 import { FONT_MONO, TOKENS } from "ui/lib/theme";
 import { walkServers } from "shared/serverWalker";
 
@@ -20,11 +20,14 @@ const SAMPLE_WINDOW_MS = 120_000;
 export async function main(ns: NS): Promise<void> {
   ns.disableLog("ALL");
 
-  let closed = false;
-  ns.atExit(() => unmountPanel(PANEL_ID));
+  const page = registerPage(ns, PANEL_ID, "Dashboard", "▦");
   const samples: { t: number; money: number }[] = [];
 
-  while (!closed) {
+  while (!page.isClosed()) {
+    if (!page.isVisible()) {
+      await ns.sleep(500); // hidden behind a real page — skip the fleet walk
+      continue;
+    }
     const player = ns.getPlayer();
     const now = performance.now();
     samples.push({ t: now, money: player.money });
@@ -115,17 +118,7 @@ export async function main(ns: NS): Promise<void> {
       ),
     );
 
-    renderPanel(
-      PANEL_ID,
-      pageShell(
-        "Dashboard",
-        "read-only overview · refreshes every 2s",
-        () => {
-          closed = true;
-        },
-        grid,
-      ),
-    );
+    page.render("read-only overview · refreshes every 2s", grid);
     await ns.sleep(2000);
   }
 }
