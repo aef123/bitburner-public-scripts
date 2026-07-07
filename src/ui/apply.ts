@@ -14,11 +14,16 @@ import { BACKUP_FILE, chromeCss, FONT_MONO, gameTheme, RAIL_STYLE_ID, railCss, S
  *      JetBrains Mono via ns.ui.setStyles.
  *   3. Inject the chrome stylesheet (two-font system on buttons/tabs, card
  *      radii, scrollbars) — best-effort CSS, cleanly removable.
- *   4. Launch ui/hud.js (docked HUD panel) unless --hud false.
+ *   4. RESTART the resident companions with fresh code: any running ui/*
+ *      script is killed, then ui/hud.js (docked HUD) and ui/palette.js
+ *      (Ctrl+K palette + rerouted sidebar links + rail launcher icons for the
+ *      custom pages) are launched. Custom pages that were open reopen from
+ *      their rail icons / sidebar links with the new code.
  *
- * Idempotent: run it again any time (e.g. after a game reload, which clears
- * injected CSS and panels — the theme persists in your save but the CSS/HUD
- * don't, so a reloaded game looks half-applied until you re-run this).
+ * ONE command applies the whole new UI. Idempotent: run it again any time —
+ * after a game reload (theme persists in your save but injected CSS/panels
+ * don't, so a reloaded game looks half-applied until you re-run this) or
+ * after a script update (companions are restarted, never left stale).
  * Undo everything with: run ui/reset.js
  *
  * Flags:
@@ -62,20 +67,32 @@ export async function main(ns: NS): Promise<void> {
     removeStyle(RAIL_STYLE_ID);
   }
 
-  // 4) Resident companions (both singularity-free and RAM-cheap).
-  if (flags.hud as boolean) launchOnce(ns, "ui/hud.js");
-  if (flags.palette as boolean) launchOnce(ns, "ui/palette.js");
+  // 4) Restart resident companions so they always run the LATEST code —
+  //    "already running" must never mean "running last week's version".
+  //    Their atExit hooks unmount panels/listeners; open custom pages close
+  //    too and reopen fresh from their rail icons or sidebar links.
+  let stopped = 0;
+  for (const p of ns.ps("home")) {
+    if (p.filename.startsWith("ui/") && p.pid !== ns.pid) {
+      ns.kill(p.pid);
+      stopped++;
+    }
+  }
+  if (stopped > 0) {
+    ns.tprint(`Stopped ${stopped} running ui script(s) to refresh their code.`);
+    await ns.sleep(200); // let atExit cleanup land before relaunching
+  }
+  if (flags.hud as boolean) launch(ns, "ui/hud.js");
+  if (flags.palette as boolean) launch(ns, "ui/palette.js");
 
   ns.tprint("UI modernization applied. Undo with: run ui/reset.js");
-  ns.tprint("Pages (on-demand): run ui/pages/dashboard.js | active-scripts.js | factions.js");
-  ns.tprint("Tail grid: run ui/tails.js [script.js ...]  ·  Palette: Ctrl+K / ⌘K");
+  ns.tprint("Pages: sidebar links / rail icons / Ctrl+K open Dashboard, Active Scripts, Factions.");
+  ns.tprint("Tail grid: run ui/tails.js [script.js ...]");
 }
 
-/** Launch a home script once — no-op if it's already running. */
-function launchOnce(ns: NS, script: string): void {
-  if (ns.ps("home").some((p) => p.filename === script)) {
-    ns.tprint(`${script} already running.`);
-  } else if (ns.run(script) === 0) {
+/** Launch a home script (any prior instance was already killed above). */
+function launch(ns: NS, script: string): void {
+  if (ns.run(script) === 0) {
     ns.tprint(`WARN: could not launch ${script} (RAM?). Run it manually.`);
   } else {
     ns.tprint(`Launched ${script}.`);
