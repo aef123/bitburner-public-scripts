@@ -92,6 +92,11 @@ export async function main(ns: NS): Promise<void> {
     if (!cp) return;
     e.preventDefault();
     e.stopPropagation();
+    // Mark this event as rerouted so registerPage's hide-on-sidebar-click
+    // listener (same click, same event object) doesn't immediately hide the
+    // page we're about to show — show-then-hide in one click looks like the
+    // sidebar "doing nothing".
+    (e as unknown as { afaustRerouted?: boolean }).afaustRerouted = true;
     openCustomPage(ns, cp);
   };
 

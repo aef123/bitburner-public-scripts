@@ -146,32 +146,23 @@ export function chromeCss(): string {
 }
 
 /**
- * Icon rail (mockup 1A) via CSS reskin of the REAL sidebar — the review's
- * recommended approach: navigation stays native (no hiding, no click
- * driving), we only narrow the drawer and hide the text labels. Targets only
- * stable MUI utility classes; flag-gated (apply --rail) and fully removable.
- * Tooltips on hover come from the game's own collapsed-item behavior where
- * available; otherwise icons alone match the mock's 60px rail.
+ * Sidebar reskin (mockup 1A palette, adapted): COSMETIC ONLY — colors,
+ * rounded items, selected indicator. It deliberately does NOT force a width
+ * or hide the page names: the game's own collapse toggle already provides
+ * icon-only mode, and overriding it took away both the labels and the
+ * player's choice. Targets only stable MUI utility classes; flag-gated
+ * (apply --rail) and fully removable.
  */
 export function railCss(): string {
   return `
-.MuiDrawer-root, .MuiDrawer-paper { width: 64px !important; }
 .MuiDrawer-paper {
-  overflow-x: hidden !important;
   background: ${TOKENS.bgRail} !important;
   border-right: 1px solid ${TOKENS.borderDefault};
 }
-.MuiDrawer-paper .MuiListItemText-root { display: none; }
 .MuiDrawer-paper .MuiListItem-root {
-  justify-content: center;
   border-radius: 8px;
   margin: 2px 8px;
-  padding: 8px 0 !important;
-  width: 48px !important;
-}
-.MuiDrawer-paper .MuiListItemIcon-root {
-  min-width: 0 !important;
-  justify-content: center;
+  width: auto;
 }
 .MuiDrawer-paper .Mui-selected {
   background: ${TOKENS.bgActive} !important;

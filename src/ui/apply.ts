@@ -62,7 +62,7 @@ export async function main(ns: NS): Promise<void> {
   }
   if (flags.rail as boolean) {
     injectStyle(RAIL_STYLE_ID, railCss());
-    ns.tprint("Reskinned the sidebar into a 64px icon rail (navigation unchanged).");
+    ns.tprint("Reskinned the sidebar (colors only — the game's own toggle still collapses it to icons).");
   } else {
     removeStyle(RAIL_STYLE_ID);
   }
