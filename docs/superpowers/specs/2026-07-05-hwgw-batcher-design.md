@@ -60,9 +60,14 @@ Reconciliation loop every `--interval` (default 10 s), mirroring `auto-hack.js`'
    (RAM its workers may occupy, enforced per-controller by matching workers' target arg), so
    siblings on one host never fight over free RAM — and budgets, not live usage, drive
    planning, so a controller that's mid-prep (bursty RAM usage) keeps its allocation.
-   Targets are picked by best *achievable* $/sec with the available RAM: money per batch
-   (`maxMoney × fraction × hackChance`) times sustainable depth, over the cycle time. This
-   keeps high-security, high-value targets off small hosts. A host's FIRST controller may
+   Matching is **target-major**: each target, best-scored first, goes to whichever host can
+   extract the most *achievable* $/sec from it — money per batch (`maxMoney × fraction ×
+   hackChance`) times sustainable depth, over the cycle time. Rates cap at the target's
+   saturation depth, so when several hosts would all saturate a target, the smallest adequate
+   one wins (best-fit): purchased servers keep the jobs they were sized for, home is just
+   another host (it may get nothing in a fresh bitnode with a small home), and big pools stay
+   free for targets that need them. This also keeps high-security, high-value targets off
+   small hosts. A host's FIRST controller may
    run a degraded fraction (small hosts should batch something), but an ADDITIONAL target is
    stacked only when leftover RAM fits that target's **full-fraction batch at ≥ `--depth`
    concurrent cycles** — the slot must pay out near-constantly, not complete once per weaken

@@ -23,13 +23,18 @@ import {
  *      are always fresh.
  *   3. Assigns batchers: one UNIQUE target per controller (two batchers on
  *      one target desync each other), and as many controllers per host as its
- *      RAM earns from — each granted an explicit --budget. A host's first
- *      controller may run degraded on a small host, but additional targets
- *      are only stacked when the leftover RAM fits the target's full-fraction
- *      batch at ≥ --depth concurrent cycles (near-constant payouts, not a
- *      sliver that completes once per weaken time). Existing healthy
- *      controllers are left alone — killing one throws away its prep work —
- *      so assignment is sticky; only leftover RAM gets new targets.
+ *      RAM earns from — each granted an explicit --budget. Matching is
+ *      target-major: each target, best first, goes to whichever host can
+ *      extract the most $/sec from it (ties to the smallest adequate host, so
+ *      dedicated purchased servers keep their jobs and home doesn't hoard —
+ *      home is just another host and may get nothing in a fresh bitnode).
+ *      A host's first controller may run degraded on a small host, but
+ *      additional targets are only stacked when the leftover RAM fits the
+ *      target's full-fraction batch at ≥ --depth concurrent cycles
+ *      (near-constant payouts, not a sliver that completes once per weaken
+ *      time). Existing healthy controllers are left alone — killing one
+ *      throws away its prep work — so assignment is sticky; only leftover RAM
+ *      gets new targets.
  *   4. Buys cloud servers when there's money: sized to fit a controller plus
  *      --depth concurrent batches against the best unassigned target, plus
  *      --headroom to spare, rounded up to the next power of 2 — and no bigger.
@@ -436,41 +441,53 @@ function planAssignments(
     if (remaining > controllerRam) fillable.push({ host, remaining });
   }
 
-  // Fill leftover RAM, biggest pool first. A host's FIRST controller may run
-  // degraded (small hosts should still batch something), but an ADDITIONAL
-  // target is only stacked when the leftover fits the target's FULL-fraction
-  // batch at ≥ --depth concurrency — enough parallel cycles to pay out
-  // near-constantly, not a sliver that completes once per weaken time.
+  // Fill leftover RAM target-major: each target, best-scored first, goes to
+  // whichever host can extract the most $/sec from it — NOT to home or the
+  // biggest pool by default. Rates cap at the target's saturation depth, so
+  // when several hosts would all saturate a target, the SMALLEST adequate one
+  // wins (best-fit): dedicated purchased servers keep the jobs they were
+  // sized for, and big pools stay free for targets that need them. A host's
+  // FIRST controller may run degraded (small hosts should still batch
+  // something), but an ADDITIONAL target is only stacked when the leftover
+  // fits the target's FULL-fraction batch at ≥ --depth concurrency — enough
+  // parallel cycles to pay out near-constantly, not a sliver that completes
+  // once per weaken time.
   const hasController = new Set(assignments.map((a) => a.host));
-  fillable.sort((a, b) => b.remaining - a.remaining);
-  for (const f of fillable) {
-    while (f.remaining > controllerRam && claimed.size < targets.length) {
-      const stacking = hasController.has(f.host);
-      let bestTarget: string | null = null;
-      let best: { rate: number; budget: number } | null = null;
-      for (const target of targets) {
-        if (claimed.has(target)) continue;
-        const plan = plans.get(target);
-        if (!plan) continue;
-        const alloc = stacking
-          ? fullAllocation(plan, f.remaining - controllerRam, cfg.depth)
-          : bestAllocation(plan, f.remaining - controllerRam);
-        if (alloc && (!best || alloc.rate > best.rate)) {
-          best = alloc;
-          bestTarget = target;
-        }
+  for (const target of targets) {
+    if (claimed.has(target)) continue;
+    const plan = plans.get(target);
+    if (!plan) continue;
+
+    let bestHost: { host: string; remaining: number } | null = null;
+    let best: Allocation | null = null;
+    for (const f of fillable) {
+      const avail = f.remaining - controllerRam;
+      if (avail <= 0) continue;
+      const alloc = hasController.has(f.host)
+        ? fullAllocation(plan, avail, cfg.depth)
+        : bestAllocation(plan, avail);
+      if (!alloc) continue;
+      const better =
+        !best ||
+        !bestHost ||
+        alloc.rate > best.rate * 1.001 ||
+        (alloc.rate > best.rate * 0.999 && f.remaining < bestHost.remaining);
+      if (better) {
+        best = alloc;
+        bestHost = f;
       }
-      if (!bestTarget || !best) break;
-      claimed.add(bestTarget);
-      hasController.add(f.host);
-      assignments.push({ host: f.host, target: bestTarget, budget: best.budget, redeploy: true });
-      f.remaining -= best.budget + controllerRam;
-      log.log(
-        `${f.host} → ${bestTarget}: budget ${ns.format.ram(best.budget)}, ~$${ns.format.number(best.rate)}/s estimated ` +
-          `(${ns.format.ram(Math.max(0, f.remaining))} left).`,
-        LogLevel.VERBOSE,
-      );
     }
+    if (!bestHost || !best) continue;
+
+    claimed.add(target);
+    hasController.add(bestHost.host);
+    assignments.push({ host: bestHost.host, target, budget: best.budget, redeploy: true });
+    bestHost.remaining -= best.budget + controllerRam;
+    log.log(
+      `${target} → ${bestHost.host}: budget ${ns.format.ram(best.budget)}, ~$${ns.format.number(best.rate)}/s ` +
+        `estimated (${ns.format.ram(Math.max(0, bestHost.remaining))} left on host).`,
+      LogLevel.VERBOSE,
+    );
   }
   return assignments;
 }
