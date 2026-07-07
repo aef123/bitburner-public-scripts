@@ -70,9 +70,24 @@ export async function main(ns: NS): Promise<void> {
     ["logLevel", LogLevel.INFO],
   ]);
   const interval = flags.interval as number;
-  const field = flags.field as FieldParam;
   const focus = flags.focus as boolean;
   const log: ILogger = new OtlpLogger(ns, { level: flags.logLevel as number });
+
+  // applyToCompany demands a JobField ENUM VALUE ("Software"), not the enum
+  // key ("software") — resolve the flag through ns.enums so both spellings
+  // work and typos fail fast with the valid options listed.
+  const jobFields = ns.enums.JobField as Record<string, FieldParam>;
+  const want = String(flags.field).toLowerCase();
+  const field =
+    jobFields[String(flags.field)] ??
+    Object.values(jobFields).find((v) => String(v).toLowerCase() === want);
+  if (!field) {
+    log.log(
+      `Unknown --field "${String(flags.field)}". Valid: ${Object.values(jobFields).join(", ")}`,
+      LogLevel.ERROR,
+    );
+    return;
+  }
 
   try {
     ns.singularity.getCurrentWork();
