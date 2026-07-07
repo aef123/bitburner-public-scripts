@@ -12,6 +12,7 @@ import { OtlpLogger } from "shared/otlpTelemetry";
  *   1. Launches solve-contracts.js (contract income) — if not already running.
  *   2. Launches batch-manager.js (HWGW batch hacking + rooting) — if not already running.
  *   3. Launches metric-scraper.js (user-space OTLP metrics) — if not already running.
+ *      Also ui/palette.js (Ctrl+K page-jump palette) — if not already running.
  *   4. Loops on two independent jobs until both are complete, then exits:
  *        - TRAINING, in strict priority order, each to `--target` (default 50):
  *            a. Hacking  @ Rothman University, Sector-12
@@ -121,10 +122,12 @@ export async function main(ns: NS): Promise<void> {
     return;
   }
 
-  // 1)–3) Kick off income + telemetry. All idempotent — skipped if already running.
+  // 1)–3) Kick off income + telemetry + the Ctrl+K palette. All idempotent —
+  // skipped if already running.
   launch(ns, "solve-contracts.js", log);
   launch(ns, "batch-manager.js", log);
   launch(ns, "metric-scraper.js", log);
+  launch(ns, "ui/palette.js", log);
 
   log.log(`bootstrap started — training every stat to ${target}, buying programs as money allows.`, LogLevel.INFO);
 
