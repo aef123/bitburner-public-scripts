@@ -1,6 +1,6 @@
 import { NS } from "../../NetScriptDefinitions";
 import { getDoc, getReact, h, injectStyle, renderPanel, uiDelay, unmountPanel } from "ui/lib/dom";
-import { CUSTOM_PAGES, CustomPage, listAllPages, navigateTo, PAGE_SHOW_EVENT, PageEntry, RAIL_STRIP_ID, SECTION_LABELS } from "ui/lib/nav";
+import { CUSTOM_PAGES, CustomPage, listAllPages, navigateTo, PAGE_SHOW_EVENT, PageEntry, RAIL_STRIP_ID } from "ui/lib/nav";
 import { ensureRailButton } from "ui/lib/overlay";
 import { chromeCss, FONT_MONO, FONT_SANS, RAIL_STYLE_ID, railCss, STYLE_ID, TOKENS } from "ui/lib/theme";
 
@@ -11,14 +11,13 @@ import { chromeCss, FONT_MONO, FONT_SANS, RAIL_STYLE_ID, railCss, STYLE_ID, TOKE
  * items are matched by their visible text; pages inside a collapsed sidebar
  * section are unmounted and won't appear until the section is expanded.
  *
- * Also the LAUNCHER for the custom ui/pages/* overlays, so you never run
+ * Also the LAUNCHER for the custom ui/pages/* dashboards, so you never run
  * their scripts by hand:
  *   - keeps a persistent icon in the rail strip for every registered custom
  *     page — click = launch the page script if needed, else bring it to front;
- *   - palette entries for those pages route the same way;
- *   - clicks on stock sidebar items a custom page REPLACES (Active Scripts,
- *     Factions) are intercepted and open the custom version instead —
- *     shift+click bypasses to the stock page.
+ *   - palette entries tagged UI open them the same way.
+ * Stock sidebar navigation is NEVER intercepted — the custom pages are
+ * auxiliary dashboards beside the game's pages, not replacements.
  *
  * Resident but tiny (no singularity). Kill it (or run ui/reset.js) to remove;
  * listeners, panel and strip buttons are cleaned up via ns.atExit.
@@ -79,40 +78,17 @@ export async function main(ns: NS): Promise<void> {
     }
   };
 
-  // Reroute trusted clicks on replaced stock sidebar items to the custom
-  // pages (shift+click passes through to the stock page; programmatic clicks
-  // — e.g. our own navigateTo — are untrusted and pass through too).
-  const onNavClick = (e: MouseEvent): void => {
-    if (!e.isTrusted || e.shiftKey) return;
-    const item = (e.target as HTMLElement | null)?.closest?.(".MuiDrawer-paper .MuiListItem-root");
-    if (!item) return;
-    const label = (item.textContent ?? "").replace(/\d+$/, "").trim();
-    if (SECTION_LABELS.has(label)) return;
-    const cp = CUSTOM_PAGES.find((p) => p.replaces === label);
-    if (!cp) return;
-    e.preventDefault();
-    e.stopPropagation();
-    // Mark this event as rerouted so registerPage's hide-on-sidebar-click
-    // listener (same click, same event object) doesn't immediately hide the
-    // page we're about to show — show-then-hide in one click looks like the
-    // sidebar "doing nothing".
-    (e as unknown as { afaustRerouted?: boolean }).afaustRerouted = true;
-    openCustomPage(ns, cp);
-  };
-
   const doc = getDoc();
   const ownedButtons: string[] = [];
   // Cleanup FIRST (review rule): if anything below throws, atExit still sweeps.
   ns.atExit(() => {
     doc.removeEventListener("keydown", onKeyDown, true);
-    doc.removeEventListener("click", onNavClick, true);
     for (const id of ownedButtons) doc.getElementById(`${id}-railbtn`)?.remove();
     const strip = doc.getElementById(RAIL_STRIP_ID);
     if (strip && strip.childElementCount === 0) strip.remove();
     unmountPanel(PALETTE_ID);
   });
   doc.addEventListener("keydown", onKeyDown, true);
-  doc.addEventListener("click", onNavClick, true);
 
   // Persistent launcher icons for every custom page.
   for (const cp of CUSTOM_PAGES) {
@@ -146,8 +122,8 @@ function Palette(props: { onDone: () => void; openCustom: (cp: CustomPage) => vo
 
   const go = (entry: PageEntry): void => {
     props.onDone();
-    // Prefer the custom version when one replaces (or is) this page.
-    const cp = CUSTOM_PAGES.find((p) => p.replaces === entry.label || (entry.customId && p.panelId === entry.customId));
+    // UI-tagged entries are our dashboards; everything else is stock nav.
+    const cp = entry.customId ? CUSTOM_PAGES.find((p) => p.panelId === entry.customId) : undefined;
     if (cp) {
       props.openCustom(cp);
       return;
@@ -230,7 +206,7 @@ function Palette(props: { onDone: () => void; openCustom: (cp: CustomPage) => vo
           h(
             "div",
             {
-              key: m.label,
+              key: `${m.label}·${m.section ?? ""}`,
               onClick: () => go(m),
               onMouseEnter: () => setSel(i),
               style: {

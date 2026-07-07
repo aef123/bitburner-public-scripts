@@ -94,11 +94,9 @@ export function registerPage(ns: NS, id: string, title: string, icon: string): P
     );
   };
 
-  // Real-sidebar navigation hides the overlay (section headers only toggle).
-  // Clicks the palette rerouted to a custom page are marked and skipped —
-  // the PAGE_SHOW_EVENT they dispatch manages visibility instead.
+  // Real-sidebar navigation hides the overlay (section headers only toggle) —
+  // these are auxiliary dashboards; the game's pages always win the screen.
   const onDocClick = (e: MouseEvent): void => {
-    if ((e as unknown as { afaustRerouted?: boolean }).afaustRerouted) return;
     const item = (e.target as HTMLElement | null)?.closest?.(".MuiDrawer-paper .MuiListItem-root");
     if (!item) return;
     const label = (item.textContent ?? "").replace(/\d+$/, "").trim();

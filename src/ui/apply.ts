@@ -17,10 +17,10 @@ import { BACKUP_FILE, chromeCss, FONT_MONO, gameTheme, RAIL_STYLE_ID, railCss, S
  *      Overview with Focus/work-info/quick-actions intact, dressed in the
  *      panel style) — best-effort CSS, cleanly removable.
  *   4. RESTART the resident companion with fresh code: any running ui/*
- *      script is killed, then ui/palette.js (Ctrl+K palette + rerouted
- *      sidebar links + rail launcher icons for the custom pages) is
- *      launched. Custom pages that were open reopen from their rail icons /
- *      sidebar links with the new code.
+ *      script is killed, then ui/palette.js (Ctrl+K palette + rail launcher
+ *      icons for the custom dashboards) is launched. Stock pages are never
+ *      intercepted — the dashboards live beside them, via rail icons and
+ *      UI-tagged palette entries.
  *
  * ONE command applies the whole new UI. Idempotent: run it again any time —
  * after a game reload (theme persists in your save but injected CSS/panels
@@ -89,7 +89,7 @@ export async function main(ns: NS): Promise<void> {
   }
 
   ns.tprint("UI modernization applied. Undo with: run ui/reset.js");
-  ns.tprint("Pages: sidebar links / rail icons / Ctrl+K open Dashboard, Active Scripts, Factions.");
+  ns.tprint("Dashboards (rail icons bottom-left, or Ctrl+K → UI entries): Dashboard, Active Scripts, Factions.");
   ns.tprint("Tail grid: run ui/tails.js [script.js ...]");
 }
 

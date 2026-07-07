@@ -30,24 +30,20 @@ export interface CustomPage {
   panelId: string;
   /** Rail-strip icon glyph. */
   icon: string;
-  /** Stock sidebar label this page replaces (clicks rerouted), if any. */
-  replaces: string | null;
 }
 
 /**
- * The custom page registry: the palette's rail strip, sidebar rerouting, and
- * the pages themselves (panel ids/titles) all read from here.
+ * The custom page registry: the palette's rail strip and Ctrl+K entries, and
+ * the pages themselves (panel ids/titles), all read from here. These are
+ * AUXILIARY dashboards — better ways to SEE things — opened via rail icons
+ * or the palette. Stock pages are never intercepted or replaced: that
+ * shadow-routing experiment produced endless edge cases against the game's
+ * single-router design and was deliberately scaled back.
  */
 export const CUSTOM_PAGES: CustomPage[] = [
-  { label: "Dashboard", script: "ui/pages/dashboard.js", panelId: "afaust-ui-page-dashboard", icon: "▦", replaces: null },
-  {
-    label: "Active Scripts",
-    script: "ui/pages/active-scripts.js",
-    panelId: "afaust-ui-page-active-scripts",
-    icon: "≡",
-    replaces: "Active Scripts",
-  },
-  { label: "Factions", script: "ui/pages/factions.js", panelId: "afaust-ui-page-factions", icon: "⚑", replaces: "Factions" },
+  { label: "Dashboard", script: "ui/pages/dashboard.js", panelId: "afaust-ui-page-dashboard", icon: "▦" },
+  { label: "Active Scripts", script: "ui/pages/active-scripts.js", panelId: "afaust-ui-page-active-scripts", icon: "≡" },
+  { label: "Factions", script: "ui/pages/factions.js", panelId: "afaust-ui-page-factions", icon: "⚑" },
 ];
 
 /**
@@ -132,11 +128,10 @@ export function listAllPages(): PageEntry[] {
     if (item.isSection || known.has(item.label.toLowerCase())) continue;
     out.push({ label: item.label, section: null, mounted: true });
   }
-  // Custom pages that don't shadow a stock label (e.g. Dashboard) get their
-  // own entries; shadowing ones route through their stock entry (the palette
-  // maps those to the custom version).
+  // Every custom dashboard gets its own UI-tagged entry, alongside (not
+  // replacing) any same-named stock page.
   for (const cp of CUSTOM_PAGES) {
-    if (cp.replaces === null) out.push({ label: cp.label, section: "UI", mounted: true, customId: cp.panelId });
+    out.push({ label: cp.label, section: "UI", mounted: true, customId: cp.panelId });
   }
   return out;
 }

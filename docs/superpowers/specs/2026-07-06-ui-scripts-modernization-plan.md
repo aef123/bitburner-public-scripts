@@ -37,6 +37,19 @@ Rules:
 - The sanctioned API is preferred wherever it covers the need; raw DOM/CSS is used only
   beyond that, kept conservative, and documented as best-effort per game version.
 
+## SCOPE DECISION (2026-07-06, after field use)
+
+The replacement-page layer was scaled back to the **sweet spot**: cosmetics +
+additive dashboards only. Stock sidebar navigation is never intercepted; the
+custom pages (Dashboard, Active Scripts, Factions) are auxiliary dashboards
+opened via rail icons or UI-tagged Ctrl+K entries. Rationale: the game's
+single router doesn't know about overlays, so every game↔overlay interaction
+(focus screens, drawer geometry, event ordering) needed a bespoke patch — a
+divergent maintenance treadmill, on top of feature-parity gaps against years
+of stock-page functionality (e.g. faction work assignment). A genuinely
+integrated overhaul belongs in a source fork (the handoff's original target).
+The shadow-UI analysis below is retained for reference.
+
 ## The shadow-UI pattern
 
 The original plan under-reached: it treated "can't restyle the game's page" as the ceiling.
