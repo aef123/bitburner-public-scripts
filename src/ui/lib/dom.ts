@@ -14,7 +14,7 @@
  * tsc pipeline doesn't compile JSX and the in-game editor doesn't need to.
  *
  * Everything mounted or injected here is tagged so ui/reset.js can find and
- * remove it all without knowing what the individual scripts did.
+ * remove it all without knowing what the individual scripts did. 
  */
 
 /** Attribute stamped on every DOM node this library creates. */

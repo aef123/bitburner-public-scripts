@@ -9,7 +9,7 @@ import { getDoc } from "ui/lib/dom";
  * cycle — so nothing here caches DOM nodes; every call re-queries.
  *
  * Programmatic .click() works even on hidden elements: React 17 listens at
- * the root and the dispatched event bubbles from any node still in the DOM.
+ * the root and the dispatched event bubbles from any node still in the DOM. 
  */
 
 /** Section headers that toggle accordion groups rather than navigate. */

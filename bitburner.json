@@ -1,0 +1,6 @@
+{
+  "server": "home",
+  "srcDir": "src",
+  "include": ["**/*.ts", "**/*.js", "**/*.txt"],
+  "watch": true
+}

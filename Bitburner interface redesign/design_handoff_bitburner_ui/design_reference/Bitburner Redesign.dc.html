@@ -1,0 +1,1706 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics><meta name="design_doc_mode" content="canvas">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#05070a;font-family:'IBM Plex Sans',system-ui,sans-serif}.dv-turn{padding:40px 44px 32px;border-bottom:1px solid rgba(255,255,255,.06);scroll-margin-top:16px}.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}.dv-tid{font:600 10px 'JetBrains Mono',monospace;padding:3px 7px;background:#4cc9e8;color:#06131a;border-radius:4px;text-decoration:none}.dv-tname{font:600 13px/1.2 'IBM Plex Sans',sans-serif;color:#dbe7f0}.dv-intro{font:400 12px/1.6 'IBM Plex Sans',sans-serif;color:#7d8fa1;max-width:760px;margin:0 0 24px}.dv-opts{display:flex;flex-wrap:wrap;gap:36px;align-items:flex-start}.dv-opt{flex:none;display:flex;flex-direction:column;gap:9px;scroll-margin-top:16px}.dv-oid{font:600 10.5px 'JetBrains Mono',monospace;padding:3px 7px;background:rgba(255,255,255,.09);color:#dbe7f0;border-radius:5px;text-decoration:none}.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 11.5px/1.3 'IBM Plex Sans',sans-serif;color:#7d8fa1}.dv-card{max-width:100%;background:#0a0d12;border:1px solid rgba(148,190,220,.14);border-radius:10px;box-shadow:0 12px 48px rgba(0,0,0,.5);overflow:hidden}.dv-opt:target .dv-oid{background:#4cc9e8;color:#06131a}.dv-next{margin:26px 0 0;font:12px/1.5 'IBM Plex Sans',sans-serif;color:#55677a}</style></helmet>
+
+<section class="dv-turn" id="t4">
+<div class="dv-thd"><a class="dv-tid" href="#t4">4</a><span class="dv-tname">Riffs on the tiling workspace <a class="dv-oid" href="#3d">3d</a></span></div>
+<div class="dv-opts">
+
+<!-- ============ 4a OPS CENTER / PANE LIBRARY ============ -->
+<div class="dv-opt" id="4a"><div class="dv-olabel"><a class="dv-oid" href="#4a">4a</a>Ops center — any screen is a pane; layout presets per activity, shown with the pane picker open</div>
+<div class="dv-card" style="width:1200px">
+<div style="display:flex;flex-direction:column;min-height:700px;background:#080b0f;font-family:'JetBrains Mono',monospace;position:relative">
+  <!-- pane picker overlay -->
+  <div style="position:absolute;left:50%;top:120px;transform:translateX(-50%);width:440px;background:#101823;border:1px solid #2a4152;border-radius:12px;box-shadow:0 26px 64px rgba(0,0,0,.7);z-index:6;padding:8px">
+    <div style="display:flex;align-items:center;gap:9px;border:1px solid #22303e;border-radius:8px;background:#0d141c;padding:9px 12px;font-size:12px;margin-bottom:6px">
+      <span style="color:#55677a">⌕</span><span style="color:#f0f6fb">Add pane…</span><span style="width:7px;height:14px;background:#4cc9e8;display:inline-block"></span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:7px;background:#152430;font-size:11.5px"><span style="color:#f0f6fb">⚑ Faction rep goals</span><span style="color:#55677a;font-size:10px">character</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-size:11.5px"><span style="color:#9fb1c1">⬢ Hacknet production</span><span style="color:#55677a;font-size:10px">hacking</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-size:11.5px"><span style="color:#9fb1c1">◉ Sleeve tasks</span><span style="color:#55677a;font-size:10px">character</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-size:11.5px"><span style="color:#9fb1c1">$ Stock heatmap</span><span style="color:#55677a;font-size:10px">market</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-size:11.5px"><span style="color:#9fb1c1">⌂ City map (mini)</span><span style="color:#55677a;font-size:10px">world</span></div>
+    <div style="display:flex;gap:14px;padding:8px 10px 4px;font:400 9.5px 'IBM Plex Sans',sans-serif;color:#3d4d5e"><span>↵ add to focused split</span><span>⇧↵ add as new column</span></div>
+  </div>
+  <!-- workspace bar -->
+  <div style="height:34px;flex:none;background:#0c1016;border-bottom:1px solid #1a232e;display:flex;align-items:center;gap:6px;padding:0 12px;font-size:10.5px">
+    <span style="color:#06131a;background:#4cc9e8;border-radius:4px;padding:3px 9px;font-weight:600">1:hacking</span>
+    <span style="color:#7d8fa1;padding:3px 9px">2:gang-war</span>
+    <span style="color:#7d8fa1;padding:3px 9px">3:endgame</span>
+    <span style="color:#55677a;padding:3px 9px">+ workspace</span>
+    <div style="flex:1"></div>
+    <span style="color:#7d8fa1;border:1px solid #22303e;border-radius:5px;padding:3px 9px">layout: Hacking ▾</span>
+    <span style="color:#55677a;padding:3px 4px">save layout</span>
+  </div>
+  <div style="flex:1;display:flex;gap:2px;padding:2px;min-height:0;opacity:.55">
+    <div style="flex:1.5;display:flex;flex-direction:column;gap:2px;min-width:0">
+      <div style="flex:1.5;border:1px solid #2a4152;border-radius:6px;background:#0a0e13;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:#0e161f;border-bottom:1px solid #1a232e;font-size:9.5px"><span style="color:#4cc9e8">◉ 0 · terminal</span><span style="color:#55677a">root@run4theh111z</span></div>
+        <div style="flex:1;padding:10px 12px;font-size:11px;line-height:1.8">
+          <div><span style="color:#59e0a5">❯</span> <span style="color:#dbe7f0">hack</span> <span style="color:#7d8fa1">— 68% · ETA 24s</span></div>
+          <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden;margin-top:6px;max-width:340px"><div style="width:68%;height:100%;background:linear-gradient(90deg,#4cc9e8,#59e0a5)"></div></div>
+          <div style="display:flex;align-items:center;gap:9px;margin-top:12px"><span style="color:#59e0a5">root@run4theh111z</span><span style="color:#3d4d5e">$</span><span style="width:7px;height:13px;background:#4cc9e8;display:inline-block"></span></div>
+        </div>
+      </div>
+      <div style="flex:1;border:1px solid #161e28;border-radius:6px;background:#0a0e13;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:#0c1117;border-bottom:1px solid #1a232e;font-size:9.5px"><span style="color:#7d8fa1">○ 1 · active scripts</span><div style="flex:1"></div><span style="color:#e6c069">$1.42b/s</span></div>
+        <div style="flex:1;padding:8px 12px;font-size:10.5px;line-height:1.9;color:#7d8fa1">
+          <div style="display:flex;justify-content:space-between"><span style="color:#dbe7f0">batcher.js</span><span style="color:#e6c069">$1.12b/s</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#dbe7f0">gang-manager.js</span><span style="color:#e6c069">$872.7m/s</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#dbe7f0">stock-trader.js</span><span style="color:#e6c069">$214.9m/s</span></div>
+        </div>
+      </div>
+    </div>
+    <div style="width:3px;background:#152430;border-radius:2px;position:relative"><div style="position:absolute;top:50%;left:-4px;width:11px;height:34px;border-radius:6px;background:#22303e;transform:translateY(-50%)"></div></div>
+    <div style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0">
+      <div style="flex:1;border:1px solid #161e28;border-radius:6px;background:#0a0e13;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:#0c1117;border-bottom:1px solid #1a232e;font-size:9.5px"><span style="color:#7d8fa1">○ 2 · rep goals</span></div>
+        <div style="flex:1;padding:10px 12px;font-size:10.5px;display:flex;flex-direction:column;gap:9px">
+          <div><div style="display:flex;justify-content:space-between;color:#9fb1c1;margin-bottom:4px"><span>Illuminati → QLink</span><span style="color:#4cc9e8">86%</span></div><div style="height:4px;background:#1a232e;border-radius:2px"><div style="width:86%;height:100%;background:#4cc9e8;border-radius:2px"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between;color:#9fb1c1;margin-bottom:4px"><span>Daedalus → Red Pill</span><span style="color:#55677a">0.1%</span></div><div style="height:4px;background:#1a232e;border-radius:2px"><div style="width:2%;height:100%;background:#4cc9e8;border-radius:2px"></div></div></div>
+        </div>
+      </div>
+      <div style="flex:1.3;border:1px solid #161e28;border-radius:6px;background:#0a0e13;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:#0c1117;border-bottom:1px solid #1a232e;font-size:9.5px"><span style="color:#7d8fa1">○ 3 · city — Volhaven</span></div>
+        <div style="flex:1;position:relative;background:radial-gradient(ellipse at 50% 45%,#0c1420 0%,#080b0f 80%)">
+          <svg width="100%" height="100%" viewBox="0 0 300 170" preserveAspectRatio="none" style="position:absolute;inset:0">
+            <path d="M 30 130 L 110 130 L 150 90 L 250 90" fill="none" stroke="#e6c069" stroke-width="3" stroke-linecap="round" opacity=".8"></path>
+            <path d="M 60 30 L 170 30 L 210 70 L 210 140" fill="none" stroke="#59e0a5" stroke-width="3" stroke-linecap="round" opacity=".8"></path>
+            <circle cx="150" cy="90" r="6" fill="#0a0e13" stroke="#f0f6fb" stroke-width="2"></circle>
+            <circle cx="60" cy="30" r="4.5" fill="#0a0e13" stroke="#59e0a5" stroke-width="2"></circle>
+            <circle cx="250" cy="90" r="4.5" fill="#0a0e13" stroke="#e6c069" stroke-width="2"></circle>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="height:28px;flex:none;background:#0c1016;border-top:1px solid #1a232e;display:flex;align-items:center;gap:16px;padding:0 12px;font-size:9.5px;color:#3d4d5e">
+    <span><span style="color:#7d8fa1">⌃B c</span> add pane</span>
+    <span><span style="color:#7d8fa1">⌃B %</span> split</span>
+    <span><span style="color:#7d8fa1">⌃B z</span> zoom</span>
+    <span><span style="color:#7d8fa1">drag</span> divider to resize</span>
+    <div style="flex:1"></div>
+    <span>presets: Hacking · Gang war · Corp · Endgame — switch auto with what you're doing</span>
+  </div>
+</div>
+</div></div>
+
+<!-- ============ 4b MISSION CONTROL ============ -->
+<div class="dv-opt" id="4b"><div class="dv-olabel"><a class="dv-oid" href="#4b">4b</a>Mission control — one focus pane + live thumbnails; ⌘1–9 swaps, any pane pops out as PiP</div>
+<div class="dv-card" style="width:1200px">
+<div style="display:flex;min-height:660px;background:#080b0f;font-family:'JetBrains Mono',monospace;position:relative">
+  <!-- focus pane -->
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0;padding:2px">
+    <div style="flex:1;border:1px solid #2a4152;border-radius:8px;background:#0a0e13;display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;background:#0e161f;border-bottom:1px solid #1a232e;font-size:10.5px">
+        <span style="color:#4cc9e8;font-weight:600">FOCUS · terminal</span><span style="color:#55677a">root@run4theh111z</span>
+        <div style="flex:1"></div>
+        <span style="color:#55677a">⌘F fullscreen · ⌘P pop out</span>
+      </div>
+      <div style="flex:1;padding:16px 18px;font-size:12px;line-height:1.85">
+        <div style="background:#0c1117;border:1px solid #1a232e;border-radius:9px;padding:10px 13px;margin-bottom:10px;max-width:560px">
+          <div style="font-size:11.5px"><span style="color:#59e0a5">❯</span> <span style="color:#dbe7f0">run batcher.js --target phantasy</span> <span style="color:#3d4d5e;font-size:9.5px;float:right">14:05</span></div>
+          <div style="color:#7d8fa1;font-size:10.5px;margin-top:6px">Launched with 2,048 threads · PID 4,182 · 89.4 GB</div>
+        </div>
+        <div style="background:#0c1117;border:1px solid #1f4451;border-radius:9px;padding:10px 13px;max-width:560px">
+          <div style="font-size:11.5px"><span style="color:#59e0a5">❯</span> <span style="color:#dbe7f0">backdoor</span> <span style="color:#4cc9e8;background:#10202b;border-radius:4px;padding:1px 6px;font-size:9px;letter-spacing:.1em;float:right">RUNNING</span></div>
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;margin:8px 0 5px"><span style="color:#7d8fa1">Installing backdoor… ETA 1m 12s</span><span style="color:#4cc9e8">34%</span></div>
+          <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:34%;height:100%;background:#9d8cff"></div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:9px;margin-top:16px"><span style="color:#59e0a5">root@run4theh111z</span><span style="color:#3d4d5e">$</span><span style="width:8px;height:14px;background:#4cc9e8;display:inline-block"></span></div>
+      </div>
+    </div>
+  </div>
+  <!-- thumbnail rail -->
+  <div style="width:264px;flex:none;padding:2px 2px 2px 0;display:flex;flex-direction:column;gap:2px">
+    <div style="flex:1;border:1px solid #161e28;border-radius:8px;background:#0a0e13;padding:9px 12px;position:relative">
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:#55677a;margin-bottom:6px"><span>⌘1 · money</span><span style="color:#59e0a5">live</span></div>
+      <div style="font-size:15px;font-weight:700;color:#e6c069">$4.39t <span style="font-size:9.5px;color:#59e0a5">+18.2%/h</span></div>
+      <svg width="100%" height="30" viewBox="0 0 220 30" preserveAspectRatio="none" style="display:block;margin-top:4px"><polyline points="0,26 30,23 60,25 90,17 120,18 150,10 180,12 220,4" fill="none" stroke="#e6c069" stroke-width="1.5"></polyline></svg>
+    </div>
+    <div style="flex:1;border:1px solid #161e28;border-radius:8px;background:#0a0e13;padding:9px 12px">
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:#55677a;margin-bottom:6px"><span>⌘2 · gang</span><span style="color:#e6c069">$872.7m/s</span></div>
+      <div style="font-size:10.5px;line-height:1.9;color:#7d8fa1">
+        <div style="display:flex;justify-content:space-between"><span style="color:#dbe7f0">territory</span><span style="color:#9d8cff">47.2% ▲</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#dbe7f0">wanted</span><span style="color:#59e0a5">falling</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#dbe7f0">ascend ready</span><span style="color:#59e0a5">3 members</span></div>
+      </div>
+    </div>
+    <div style="flex:1;border:1px solid #161e28;border-radius:8px;background:#0a0e13;padding:9px 12px">
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:#55677a;margin-bottom:6px"><span>⌘3 · rep goals</span></div>
+      <div style="font-size:10px;color:#9fb1c1;margin-bottom:4px;display:flex;justify-content:space-between"><span>Illuminati → QLink</span><span style="color:#4cc9e8">86%</span></div>
+      <div style="height:4px;background:#1a232e;border-radius:2px;margin-bottom:8px"><div style="width:86%;height:100%;background:#4cc9e8;border-radius:2px"></div></div>
+      <div style="font-size:10px;color:#9fb1c1;margin-bottom:4px;display:flex;justify-content:space-between"><span>CSEC backdoor</span><span style="color:#9d8cff">34%</span></div>
+      <div style="height:4px;background:#1a232e;border-radius:2px"><div style="width:34%;height:100%;background:#9d8cff;border-radius:2px"></div></div>
+    </div>
+    <div style="flex:1;border:1px solid #161e28;border-radius:8px;background:#0a0e13;padding:9px 12px">
+      <div style="display:flex;justify-content:space-between;font-size:9px;color:#55677a;margin-bottom:6px"><span>⌘4 · alerts</span><span style="color:#ee7272">2</span></div>
+      <div style="font-size:10px;line-height:1.8;color:#7d8fa1">
+        <div><span style="color:#ee7272">▲</span> pserv-3 RAM 98% — batch drift</div>
+        <div><span style="color:#e6c069">●</span> 2 programs ready to create</div>
+      </div>
+    </div>
+  </div>
+  <!-- PiP floating window -->
+  <div style="position:absolute;left:430px;bottom:26px;width:250px;background:#101823;border:1px solid #2a4152;border-radius:10px;box-shadow:0 22px 50px rgba(0,0,0,.7);z-index:5;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;background:#0e161f;border-bottom:1px solid #1a232e;font-size:9px"><span style="color:#9d8cff">◱ PiP · backdoor progress</span><div style="flex:1"></div><span style="color:#55677a">📌 ×</span></div>
+    <div style="padding:10px 12px">
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:#7d8fa1;margin-bottom:5px"><span>run4theh111z</span><span style="color:#9d8cff">34% · 1m 12s</span></div>
+      <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:34%;height:100%;background:#9d8cff"></div></div>
+      <div style="font:400 9px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:7px">Stays on top while you browse other screens</div>
+    </div>
+  </div>
+</div>
+</div></div>
+
+<!-- ============ 4c SCRIPTABLE PANES ============ -->
+<div class="dv-opt" id="4c"><div class="dv-olabel"><a class="dv-oid" href="#4c">4c</a>Scriptable panes — panes are just Netscript: write your own HUD, share layouts as .js files</div>
+<div class="dv-card" style="width:1160px">
+<div style="display:flex;min-height:600px;background:#080b0f;font-family:'JetBrains Mono',monospace">
+  <!-- code side -->
+  <div style="flex:1.1;border-right:1px solid #1a232e;display:flex;flex-direction:column;min-width:0">
+    <div style="display:flex;align-items:center;gap:8px;padding:8px 14px;background:#0c1016;border-bottom:1px solid #1a232e;font-size:10.5px"><span style="color:#dbe7f0">my-hud.js</span><span style="color:#55677a">— defines the pane on the right</span></div>
+    <div style="flex:1;padding:14px 0;font-size:11.5px;line-height:1.95">
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">1</span><span><span style="color:#55677a">/** Runs like any script — costs RAM */</span></span></div>
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">2</span><span><span style="color:#9d8cff">export async function</span> <span style="color:#4cc9e8">main</span>(<span style="color:#dbe7f0">ns</span>) {</span></div>
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">3</span><span>  <span style="color:#9d8cff">const</span> <span style="color:#dbe7f0">pane</span> = <span style="color:#dbe7f0">ns</span>.<span style="color:#dbe7f0">ui</span>.<span style="color:#4cc9e8">createPane</span>(<span style="color:#59e0a5">"War chest"</span>);</span></div>
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">4</span><span>  <span style="color:#9d8cff">while</span> (<span style="color:#e6c069">true</span>) {</span></div>
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">5</span><span>    <span style="color:#dbe7f0">pane</span>.<span style="color:#4cc9e8">stat</span>(<span style="color:#59e0a5">"Money"</span>, <span style="color:#dbe7f0">ns</span>.<span style="color:#4cc9e8">getPlayer</span>().<span style="color:#dbe7f0">money</span>);</span></div>
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">6</span><span>    <span style="color:#dbe7f0">pane</span>.<span style="color:#4cc9e8">progress</span>(<span style="color:#59e0a5">"QLink fund"</span>, <span style="color:#dbe7f0">money</span> / <span style="color:#e6c069">25e12</span>);</span></div>
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">7</span><span>    <span style="color:#dbe7f0">pane</span>.<span style="color:#4cc9e8">button</span>(<span style="color:#59e0a5">"Buy now"</span>, <span style="color:#dbe7f0">buyQLink</span>);</span></div>
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">8</span><span>    <span style="color:#dbe7f0">pane</span>.<span style="color:#4cc9e8">sparkline</span>(<span style="color:#59e0a5">"Income"</span>, <span style="color:#dbe7f0">incomeLog</span>);</span></div>
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">9</span><span>    <span style="color:#9d8cff">await</span> <span style="color:#dbe7f0">ns</span>.<span style="color:#4cc9e8">sleep</span>(<span style="color:#e6c069">1000</span>);</span></div>
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">10</span><span>  }</span></div>
+      <div style="display:flex"><span style="width:40px;text-align:right;color:#2c3947;padding-right:13px;flex:none">11</span><span>}</span></div>
+    </div>
+    <div style="padding:12px 16px;border-top:1px solid #1a232e;font:400 10.5px/1.6 'IBM Plex Sans',sans-serif;color:#55677a">
+      The pane API mirrors the widget set from <a class="dv-oid" href="#2b" style="color:#4cc9e8;text-decoration:none">2b</a>: stats, progress, sparklines, tables, buttons. Community layouts become shareable .js files — the Bitburner way.
+    </div>
+  </div>
+  <!-- rendered pane side -->
+  <div style="flex:1;display:flex;flex-direction:column;padding:2px;gap:2px">
+    <div style="flex:1;border:1px solid #2a4152;border-radius:8px;background:#0a0e13;display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:#0e161f;border-bottom:1px solid #1a232e;font-size:9.5px">
+        <span style="color:#4cc9e8">◉ custom · War chest</span><span style="color:#55677a">my-hud.js · 4.2 GB</span>
+        <div style="flex:1"></div><span style="color:#59e0a5">● running</span>
+      </div>
+      <div style="flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <span style="font:400 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Money</span>
+          <span style="font-size:20px;font-weight:700;color:#e6c069">$4.393t</span>
+        </div>
+        <div>
+          <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:5px"><span>QLink fund — $25t</span><span style="font-family:'JetBrains Mono',monospace;color:#4cc9e8">17.6%</span></div>
+          <div style="height:7px;border-radius:4px;background:#1a232e;overflow:hidden"><div style="width:17.6%;height:100%;background:linear-gradient(90deg,#4cc9e8,#59e0a5)"></div></div>
+        </div>
+        <div>
+          <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:4px">Income</div>
+          <svg width="100%" height="44" viewBox="0 0 300 44" preserveAspectRatio="none" style="display:block"><polyline points="0,38 25,34 50,36 75,26 100,28 125,18 150,20 175,12 200,14 225,8 250,10 300,4" fill="none" stroke="#59e0a5" stroke-width="1.5"></polyline></svg>
+        </div>
+        <div style="height:32px;border-radius:8px;background:#4cc9e8;color:#06131a;font:600 12px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center;max-width:140px">Buy now</div>
+      </div>
+    </div>
+    <div style="flex:none;border:1px solid #161e28;border-radius:8px;background:#0a0e13;padding:10px 12px;display:flex;align-items:center;gap:10px">
+      <span style="font-size:9.5px;color:#55677a">SHARED BY COMMUNITY:</span>
+      <span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#9fb1c1;background:#131a22;border-radius:5px;padding:3px 9px">batch-monitor.js</span>
+      <span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#9fb1c1;background:#131a22;border-radius:5px;padding:3px 9px">corp-dash.js</span>
+      <span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#9fb1c1;background:#131a22;border-radius:5px;padding:3px 9px">bladeburner-hud.js</span>
+    </div>
+  </div>
+</div>
+</div></div>
+
+</div>
+<p class="dv-next">Try next: "merge <a class="dv-oid" href="#4a">4a</a> presets with <a class="dv-oid" href="#4b">4b</a>'s focus+rail" · "design the pane API of <a class="dv-oid" href="#4c">4c</a> in more depth" · "what does mobile/small-window Bitburner look like?"</p>
+</section>
+
+<section class="dv-turn" id="t3">
+<div class="dv-thd"><a class="dv-tid" href="#t3">3</a><span class="dv-tname">World & city, spruced up · two wilder design experiments</span></div>
+<div class="dv-opts">
+
+<!-- ============ 3a WORLD / TRAVEL ============ -->
+<div class="dv-opt" id="3a"><div class="dv-olabel"><a class="dv-oid" href="#3a">3a</a>World — signal map with flight arcs; every city shows what's worth flying for before you pay</div>
+<div class="dv-card" style="width:1340px">
+<div style="display:flex;min-height:680px">
+  <div style="flex:1;position:relative;background:radial-gradient(ellipse at 50% 45%,#0c1420 0%,#070a0e 75%);overflow:hidden">
+    <!-- graticule -->
+    <svg width="1010" height="680" viewBox="0 0 1010 680" style="position:absolute;inset:0">
+      <ellipse cx="505" cy="340" rx="460" ry="290" fill="none" stroke="rgba(76,201,232,.07)" stroke-width="1"></ellipse>
+      <ellipse cx="505" cy="340" rx="330" ry="290" fill="none" stroke="rgba(76,201,232,.05)" stroke-width="1"></ellipse>
+      <ellipse cx="505" cy="340" rx="160" ry="290" fill="none" stroke="rgba(76,201,232,.05)" stroke-width="1"></ellipse>
+      <line x1="45" y1="340" x2="965" y2="340" stroke="rgba(76,201,232,.07)" stroke-width="1"></line>
+      <line x1="65" y1="200" x2="945" y2="200" stroke="rgba(76,201,232,.05)" stroke-width="1"></line>
+      <line x1="65" y1="480" x2="945" y2="480" stroke="rgba(76,201,232,.05)" stroke-width="1"></line>
+      <!-- flight arcs from Volhaven -->
+      <path d="M 560 260 Q 420 120 250 300" fill="none" stroke="rgba(76,201,232,.35)" stroke-width="1.5" stroke-dasharray="4 5"></path>
+      <path d="M 560 260 Q 460 180 330 240" fill="none" stroke="rgba(76,201,232,.35)" stroke-width="1.5" stroke-dasharray="4 5"></path>
+      <path d="M 560 260 Q 680 160 780 250" fill="none" stroke="rgba(76,201,232,.65)" stroke-width="2" stroke-dasharray="4 5"></path>
+      <path d="M 560 260 Q 720 220 830 330" fill="none" stroke="rgba(76,201,232,.35)" stroke-width="1.5" stroke-dasharray="4 5"></path>
+      <path d="M 560 260 Q 660 340 720 400" fill="none" stroke="rgba(76,201,232,.35)" stroke-width="1.5" stroke-dasharray="4 5"></path>
+      <circle cx="668" cy="196" r="3" fill="#4cc9e8"></circle>
+    </svg>
+    <!-- landmass suggestions -->
+    <div style="position:absolute;left:150px;top:200px;width:220px;height:190px;background:rgba(76,201,232,.045);border-radius:58% 42% 60% 40% / 50% 55% 45% 50%;filter:blur(2px)"></div>
+    <div style="position:absolute;left:470px;top:170px;width:300px;height:230px;background:rgba(76,201,232,.045);border-radius:45% 55% 40% 60% / 55% 45% 60% 40%;filter:blur(2px)"></div>
+    <div style="position:absolute;left:380px;top:410px;width:150px;height:140px;background:rgba(76,201,232,.035);border-radius:50% 50% 45% 55% / 45% 55% 50% 50%;filter:blur(2px)"></div>
+    <!-- header -->
+    <div style="position:absolute;top:18px;left:22px;z-index:3">
+      <div style="font:700 18px 'IBM Plex Sans',sans-serif;color:#f0f6fb">World</div>
+      <div style="font:400 11.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:2px">Ticket <span style="font-family:'JetBrains Mono',monospace;color:#e6c069">$200.0k</span> to anywhere · you have <span style="font-family:'JetBrains Mono',monospace;color:#e6c069">$4.39t</span></div>
+    </div>
+    <!-- city nodes -->
+    <div style="position:absolute;left:238px;top:288px;width:22px;height:22px;border-radius:50%;background:#0d141c;border:2px solid #9fb1c1;box-shadow:0 0 14px rgba(159,177,193,.3)"></div>
+    <div style="position:absolute;left:214px;top:316px;font:500 10.5px 'JetBrains Mono',monospace;color:#9fb1c1">Sector-12</div>
+    <div style="position:absolute;left:318px;top:228px;width:22px;height:22px;border-radius:50%;background:#0d141c;border:2px solid #9fb1c1;box-shadow:0 0 14px rgba(159,177,193,.3)"></div>
+    <div style="position:absolute;left:302px;top:256px;font:500 10.5px 'JetBrains Mono',monospace;color:#9fb1c1">Aevum</div>
+    <!-- current: volhaven -->
+    <div style="position:absolute;left:544px;top:244px;width:30px;height:30px;border-radius:50%;background:#4cc9e8;border:3px solid #bfeaf5;box-shadow:0 0 26px rgba(76,201,232,.7)"></div>
+    <div style="position:absolute;left:522px;top:280px;font:600 10.5px 'JetBrains Mono',monospace;color:#4cc9e8">VOLHAVEN ◄ you</div>
+    <div style="position:absolute;left:768px;top:238px;width:22px;height:22px;border-radius:50%;background:#0d141c;border:2px solid #4cc9e8;box-shadow:0 0 18px rgba(76,201,232,.5)"></div>
+    <div style="position:absolute;left:746px;top:266px;font:500 10.5px 'JetBrains Mono',monospace;color:#4cc9e8">Chongqing</div>
+    <div style="position:absolute;left:818px;top:318px;width:22px;height:22px;border-radius:50%;background:#0d141c;border:2px solid #9fb1c1;box-shadow:0 0 14px rgba(159,177,193,.3)"></div>
+    <div style="position:absolute;left:796px;top:346px;font:500 10.5px 'JetBrains Mono',monospace;color:#9fb1c1">New Tokyo</div>
+    <div style="position:absolute;left:708px;top:388px;width:22px;height:22px;border-radius:50%;background:#0d141c;border:2px solid #9fb1c1;box-shadow:0 0 14px rgba(159,177,193,.3)"></div>
+    <div style="position:absolute;left:690px;top:416px;font:500 10.5px 'JetBrains Mono',monospace;color:#9fb1c1">Ishima</div>
+    <!-- selected city popover -->
+    <div style="position:absolute;left:640px;top:60px;width:270px;background:#101823;border:1px solid #2a4152;border-radius:12px;padding:15px 16px;box-shadow:0 18px 44px rgba(0,0,0,.6);z-index:4">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px">
+        <div style="font:600 14px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Chongqing</div>
+        <div style="font:500 10px 'JetBrains Mono',monospace;color:#e6c069">$200.0k</div>
+      </div>
+      <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:11px">Quiet industrial hub · few distractions</div>
+      <div style="display:flex;flex-direction:column;gap:6px;font:400 11px 'IBM Plex Sans',sans-serif;margin-bottom:13px">
+        <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">⚑ Tetrads (combat)</span><span style="color:#55677a">join here</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">⚑ Tian Di Hui</span><span style="color:#59e0a5">rep 12.4k</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">◆ KuaiGong faction server</span><span style="color:#9d8cff">backdoor ✓</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#55677a">No university · no gym</span><span></span></div>
+      </div>
+      <div style="height:32px;border-radius:8px;background:#4cc9e8;color:#06131a;font:600 12px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center">Fly to Chongqing</div>
+    </div>
+    <!-- legend -->
+    <div style="position:absolute;left:22px;bottom:18px;background:rgba(10,14,19,.85);border:1px solid #1a232e;border-radius:10px;padding:10px 14px;display:flex;gap:16px;font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">
+      <span><span style="color:#4cc9e8">●</span> has something for you now</span>
+      <span><span style="color:#9fb1c1">●</span> visited</span>
+      <span style="color:#55677a">— arcs show ticket routes</span>
+    </div>
+  </div>
+  <!-- city index -->
+  <div style="width:330px;flex:none;border-left:1px solid #1a232e;background:#0c1118;padding:20px 18px;display:flex;flex-direction:column;gap:8px">
+    <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.16em;margin-bottom:6px">CITIES · WHY GO</div>
+    <div style="background:#152430;border:1px solid #1f4451;border-radius:10px;padding:12px 14px">
+      <div style="display:flex;justify-content:space-between;font:600 12.5px 'IBM Plex Sans',sans-serif;color:#4cc9e8">Volhaven <span style="font:500 9.5px 'JetBrains Mono',monospace;color:#7d8fa1">YOU ARE HERE</span></div>
+      <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:3px">Best university (ZB) · Millenium Gym · OmniTek, NWO</div>
+    </div>
+    <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:12px 14px">
+      <div style="display:flex;justify-content:space-between;font:600 12.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Chongqing <span style="font:500 9.5px 'JetBrains Mono',monospace;color:#59e0a5">2 factions ⚑</span></div>
+      <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:3px">Tetrads · Tian Di Hui · KuaiGong HQ</div>
+    </div>
+    <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:12px 14px">
+      <div style="display:flex;justify-content:space-between;font:600 12.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Sector-12 <span style="font:500 9.5px 'JetBrains Mono',monospace;color:#7d8fa1">home city</span></div>
+      <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:3px">MegaCorp, Blade, Four Sigma · Rothman University · CIA/NSA</div>
+    </div>
+    <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:12px 14px">
+      <div style="display:flex;justify-content:space-between;font:600 12.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Aevum <span style="font:500 9.5px 'JetBrains Mono',monospace;color:#7d8fa1">casino ♠</span></div>
+      <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:3px">ECorp, Bachman & Assoc. · Iker Molina Casino · best coding jobs</div>
+    </div>
+    <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:12px 14px">
+      <div style="display:flex;justify-content:space-between;font:600 12.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">New Tokyo <span style="font:500 9.5px 'JetBrains Mono',monospace;color:#7d8fa1">1 faction ⚑</span></div>
+      <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:3px">DefComm · VitaLife · Noodle Bar</div>
+    </div>
+    <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:12px 14px">
+      <div style="display:flex;justify-content:space-between;font:600 12.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Ishima <span style="font:500 9.5px 'JetBrains Mono',monospace;color:#7d8fa1">1 faction ⚑</span></div>
+      <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:3px">Storm Technologies · Nova Medical · Omega Software</div>
+    </div>
+    <div style="flex:1"></div>
+    <div style="font:400 10.5px/1.6 'IBM Plex Sans',sans-serif;color:#55677a">Cyan = a faction you can join, a backdoor in reach, or a better gym/university than where you are.</div>
+  </div>
+</div>
+</div></div>
+
+<!-- ============ 3b CITY METRO ============ -->
+<div class="dv-opt" id="3b"><div class="dv-olabel"><a class="dv-oid" href="#3b">3b</a>City as a transit map — category-colored lines, interchanges where things overlap</div>
+<div class="dv-card" style="width:1340px">
+<div style="position:relative;min-height:640px;background:#080b0f;overflow:hidden">
+  <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(76,201,232,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(76,201,232,.03) 1px,transparent 1px);background-size:40px 40px"></div>
+  <div style="position:absolute;top:20px;left:24px;z-index:3">
+    <div style="font:700 18px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Volhaven</div>
+    <div style="font:400 11.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:2px">14 locations · travel inside a city is free & instant</div>
+  </div>
+  <!-- metro lines -->
+  <svg width="1340" height="640" viewBox="0 0 1340 640" style="position:absolute;inset:0">
+    <!-- commerce line (gold) -->
+    <path d="M 180 480 L 400 480 L 520 360 L 820 360 L 960 220" fill="none" stroke="#e6c069" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"></path>
+    <!-- training line (green) -->
+    <path d="M 300 140 L 620 140 L 760 280 L 760 500" fill="none" stroke="#59e0a5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"></path>
+    <!-- street line (violet) -->
+    <path d="M 180 220 L 380 220 L 520 360 L 640 480 L 1060 480" fill="none" stroke="#9d8cff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity=".85"></path>
+    <!-- stations -->
+    <circle cx="300" cy="140" r="8" fill="#0a0e13" stroke="#59e0a5" stroke-width="3"></circle>
+    <circle cx="620" cy="140" r="8" fill="#0a0e13" stroke="#59e0a5" stroke-width="3"></circle>
+    <circle cx="180" cy="220" r="8" fill="#0a0e13" stroke="#9d8cff" stroke-width="3"></circle>
+    <circle cx="380" cy="220" r="8" fill="#0a0e13" stroke="#9d8cff" stroke-width="3"></circle>
+    <circle cx="960" cy="220" r="8" fill="#0a0e13" stroke="#e6c069" stroke-width="3"></circle>
+    <circle cx="760" cy="280" r="8" fill="#0a0e13" stroke="#59e0a5" stroke-width="3"></circle>
+    <!-- interchange -->
+    <circle cx="520" cy="360" r="12" fill="#0a0e13" stroke="#f0f6fb" stroke-width="3.5"></circle>
+    <circle cx="820" cy="360" r="8" fill="#0a0e13" stroke="#e6c069" stroke-width="3"></circle>
+    <circle cx="180" cy="480" r="8" fill="#0a0e13" stroke="#e6c069" stroke-width="3"></circle>
+    <circle cx="400" cy="480" r="8" fill="#0a0e13" stroke="#e6c069" stroke-width="3"></circle>
+    <circle cx="640" cy="480" r="8" fill="#0a0e13" stroke="#9d8cff" stroke-width="3"></circle>
+    <circle cx="760" cy="500" r="8" fill="#0a0e13" stroke="#59e0a5" stroke-width="3"></circle>
+    <circle cx="1060" cy="480" r="12" fill="#0a0e13" stroke="#f0f6fb" stroke-width="3.5"></circle>
+  </svg>
+  <!-- station labels -->
+  <div style="position:absolute;left:262px;top:104px;font:500 11px 'JetBrains Mono',monospace;color:#dbe7f0">ZB Institute</div>
+  <div style="position:absolute;left:572px;top:104px;font:600 11px 'JetBrains Mono',monospace;color:#59e0a5;text-shadow:0 0 12px rgba(89,224,165,.5)">Millenium Gym ★</div>
+  <div style="position:absolute;left:130px;top:184px;font:500 11px 'JetBrains Mono',monospace;color:#dbe7f0">Travel Agency</div>
+  <div style="position:absolute;left:344px;top:184px;font:500 11px 'JetBrains Mono',monospace;color:#dbe7f0">Hospital</div>
+  <div style="position:absolute;left:912px;top:184px;font:500 11px 'JetBrains Mono',monospace;color:#dbe7f0">World Stock Exchange</div>
+  <div style="position:absolute;left:786px;top:262px;font:500 11px 'JetBrains Mono',monospace;color:#dbe7f0">Helios Labs</div>
+  <div style="position:absolute;left:452px;top:322px;font:600 11.5px 'JetBrains Mono',monospace;color:#f0f6fb">OmniTek ⚑</div>
+  <div style="position:absolute;left:846px;top:340px;font:500 11px 'JetBrains Mono',monospace;color:#dbe7f0">NWO ⚑</div>
+  <div style="position:absolute;left:132px;top:444px;font:500 11px 'JetBrains Mono',monospace;color:#dbe7f0">CompuTek</div>
+  <div style="position:absolute;left:364px;top:444px;font:500 11px 'JetBrains Mono',monospace;color:#dbe7f0">LexoCorp</div>
+  <div style="position:absolute;left:606px;top:508px;font:500 11px 'JetBrains Mono',monospace;color:#dbe7f0">ZB Defense</div>
+  <div style="position:absolute;left:716px;top:530px;font:500 11px 'JetBrains Mono',monospace;color:#dbe7f0">Omnia Cybersystems</div>
+  <div style="position:absolute;left:1004px;top:512px;font:600 11.5px 'JetBrains Mono',monospace;color:#9d8cff;text-shadow:0 0 12px rgba(157,140,255,.5)">The Slums</div>
+  <!-- station card -->
+  <div style="position:absolute;right:24px;top:20px;width:262px;background:#101823;border:1px solid #2a4152;border-radius:12px;padding:14px 16px;box-shadow:0 16px 40px rgba(0,0,0,.55);z-index:4">
+    <div style="font:600 13px 'IBM Plex Sans',sans-serif;color:#f0f6fb;margin-bottom:2px">The Slums</div>
+    <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:10px">Interchange · street line ✕ commerce line</div>
+    <div style="display:flex;flex-direction:column;gap:5px;font:400 11px 'IBM Plex Sans',sans-serif;margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">Homicide</span><span style="font-family:'JetBrains Mono',monospace;color:#59e0a5">48% · $45k</span></div>
+      <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">Grand theft auto</span><span style="font-family:'JetBrains Mono',monospace;color:#e6c069">31% · $1.6m</span></div>
+      <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">Kidnap</span><span style="font-family:'JetBrains Mono',monospace;color:#ee7272">12% · $3.2m</span></div>
+    </div>
+    <div style="height:30px;border-radius:8px;background:#9d8cff;color:#0a0518;font:600 12px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center">Enter the Slums</div>
+  </div>
+  <!-- legend -->
+  <div style="position:absolute;left:24px;bottom:20px;background:rgba(10,14,19,.85);border:1px solid #1a232e;border-radius:10px;padding:10px 14px;display:flex;gap:18px;font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;z-index:3">
+    <span><span style="display:inline-block;width:14px;height:4px;border-radius:2px;background:#e6c069;vertical-align:middle;margin-right:5px"></span>Commerce — corps & jobs</span>
+    <span><span style="display:inline-block;width:14px;height:4px;border-radius:2px;background:#59e0a5;vertical-align:middle;margin-right:5px"></span>Training — gym & university</span>
+    <span><span style="display:inline-block;width:14px;height:4px;border-radius:2px;background:#9d8cff;vertical-align:middle;margin-right:5px"></span>Street — crime & factions</span>
+    <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:2.5px solid #f0f6fb;vertical-align:middle;margin-right:5px"></span>interchange</span>
+  </div>
+</div>
+</div></div>
+
+<!-- ============ 3c PHOSPHOR EXPERIMENT ============ -->
+<div class="dv-opt" id="3c"><div class="dv-olabel"><a class="dv-oid" href="#3c">3c</a>Experiment — "phosphor" skin: the whole modern layout, rendered like a CRT. A selectable theme, not a compromise</div>
+<div class="dv-card" style="width:880px">
+<div style="position:relative;min-height:560px;background:#050a06;padding:26px 30px;font-family:'JetBrains Mono',monospace;overflow:hidden">
+  <!-- scanlines + vignette -->
+  <div style="position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0px,rgba(0,0,0,.28) 1px,transparent 1px,transparent 3px);pointer-events:none;z-index:5"></div>
+  <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(0,0,0,.5) 100%);pointer-events:none;z-index:5"></div>
+  <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px">
+    <div style="font-size:17px;font-weight:700;color:#4dff88;text-shadow:0 0 12px rgba(77,255,136,.7)">▚ FACTIONS</div>
+    <div style="font-size:11px;color:#2f9e55">run 14 · day 3 · 14:03:22</div>
+  </div>
+  <div style="border:1px solid #1d4a2e;border-radius:8px;padding:13px 16px;margin-bottom:12px;background:rgba(77,255,136,.04)">
+    <div style="display:flex;justify-content:space-between;font-size:12.5px">
+      <span style="color:#4dff88;text-shadow:0 0 8px rgba(77,255,136,.6)">SLUM SNAKES <span style="color:#2f9e55;font-size:10px">— YOUR GANG</span></span>
+      <span style="color:#ffd75e;text-shadow:0 0 8px rgba(255,215,94,.5)">$872.65m/s</span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;margin-top:9px">
+      <span style="font-size:10px;color:#2f9e55">TERRITORY</span>
+      <div style="flex:1;display:flex;gap:2px">
+        <div style="height:9px;flex:none;width:47%;background:#4dff88;box-shadow:0 0 10px rgba(77,255,136,.5)"></div>
+        <div style="height:9px;flex:1;background:#123320"></div>
+      </div>
+      <span style="font-size:11px;color:#4dff88">47.2%</span>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:7px;font-size:12px">
+    <div style="display:flex;align-items:center;gap:14px;border:1px solid #14331f;border-radius:7px;padding:10px 14px">
+      <span style="width:150px;color:#bfffd6">Illuminati</span>
+      <div style="flex:1;display:flex;align-items:center;gap:8px">
+        <div style="flex:1;height:7px;background:#0d2415;position:relative"><div style="position:absolute;inset:0;width:86%;background:#4dff88;box-shadow:0 0 8px rgba(77,255,136,.45)"></div></div>
+        <span style="font-size:10px;color:#2f9e55;width:120px">212k → QLINK</span>
+      </div>
+      <span style="width:70px;text-align:right;color:#ffd75e">184.5 fav</span>
+      <span style="color:#4dff88;font-size:10px">[1 AUG]</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;border:1px solid #14331f;border-radius:7px;padding:10px 14px">
+      <span style="width:150px;color:#bfffd6">Daedalus</span>
+      <div style="flex:1;display:flex;align-items:center;gap:8px">
+        <div style="flex:1;height:7px;background:#0d2415;position:relative"><div style="position:absolute;inset:0;width:2%;background:#4dff88"></div></div>
+        <span style="font-size:10px;color:#2f9e55;width:120px">2.5m → RED PILL</span>
+      </div>
+      <span style="width:70px;text-align:right;color:#ffd75e">1.96 fav</span>
+      <span style="color:#1d4a2e;font-size:10px">[----]</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px;border:1px solid #14331f;border-radius:7px;padding:10px 14px">
+      <span style="width:150px;color:#bfffd6">MegaCorp</span>
+      <div style="flex:1;display:flex;align-items:center;gap:8px">
+        <div style="flex:1;height:7px;background:#0d2415;position:relative"><div style="position:absolute;inset:0;width:8%;background:#4dff88"></div></div>
+        <span style="font-size:10px;color:#2f9e55;width:120px">198k → CORDIARC</span>
+      </div>
+      <span style="width:70px;text-align:right;color:#ffd75e">66.98 fav</span>
+      <span style="color:#1d4a2e;font-size:10px">[----]</span>
+    </div>
+  </div>
+  <div style="display:flex;gap:14px;margin-top:16px;font-size:10px;color:#2f9e55">
+    <span>[TAB] SWITCH</span><span>[ENTER] DETAILS</span><span>[A] AUGMENTS</span><span style="color:#ffd75e;text-shadow:0 0 8px rgba(255,215,94,.4)">⌘K PALETTE</span>
+  </div>
+  <div style="position:absolute;right:26px;bottom:22px;font-size:9.5px;color:#1d4a2e;z-index:6">THEME: PHOSPHOR-GREEN · ALSO IN AMBER / ICE</div>
+</div>
+</div></div>
+
+<!-- ============ 3d TILING WORKSPACE ============ -->
+<div class="dv-opt" id="3d"><div class="dv-olabel"><a class="dv-oid" href="#3d">3d</a>Experiment — tmux-style workspace: tile any game views side by side, keyboard-first</div>
+<div class="dv-card" style="width:1100px">
+<div style="display:flex;flex-direction:column;min-height:640px;background:#080b0f;font-family:'JetBrains Mono',monospace">
+  <!-- workspace bar -->
+  <div style="height:34px;flex:none;background:#0c1016;border-bottom:1px solid #1a232e;display:flex;align-items:center;gap:6px;padding:0 12px;font-size:10.5px">
+    <span style="color:#06131a;background:#4cc9e8;border-radius:4px;padding:3px 9px;font-weight:600">1:ops</span>
+    <span style="color:#7d8fa1;padding:3px 9px">2:gang</span>
+    <span style="color:#7d8fa1;padding:3px 9px">3:market</span>
+    <span style="color:#55677a;padding:3px 9px">+ new</span>
+    <div style="flex:1"></div>
+    <span style="color:#e6c069">$4.39t</span><span style="color:#3d4d5e">·</span><span style="color:#4cc9e8">hack 7,148</span><span style="color:#3d4d5e">·</span><span style="color:#59e0a5">38 procs</span>
+  </div>
+  <div style="flex:1;display:flex;gap:2px;padding:2px;min-height:0">
+    <!-- left column -->
+    <div style="flex:1.2;display:flex;flex-direction:column;gap:2px;min-width:0">
+      <!-- terminal pane (focused) -->
+      <div style="flex:1.4;border:1px solid #2a4152;border-radius:6px;background:#0a0e13;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:#0e161f;border-bottom:1px solid #1a232e;font-size:9.5px"><span style="color:#4cc9e8">◉ 0 · terminal</span><span style="color:#55677a">root@run4theh111z</span><div style="flex:1"></div><span style="color:#3d4d5e">⌥↵ zoom</span></div>
+        <div style="flex:1;padding:10px 12px;font-size:11px;line-height:1.8">
+          <div><span style="color:#59e0a5">❯</span> <span style="color:#dbe7f0">hack</span></div>
+          <div style="color:#7d8fa1">Attempting hack… <span style="color:#4cc9e8">68%</span> · ETA 24s</div>
+          <div style="display:flex;align-items:center;gap:9px;margin-top:8px"><span style="color:#59e0a5">root@run4theh111z</span><span style="color:#3d4d5e">$</span><span style="width:7px;height:13px;background:#4cc9e8;display:inline-block"></span></div>
+        </div>
+      </div>
+      <!-- log pane -->
+      <div style="flex:1;border:1px solid #161e28;border-radius:6px;background:#0a0e13;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:#0c1117;border-bottom:1px solid #1a232e;font-size:9.5px"><span style="color:#7d8fa1">○ 1 · logs — batcher.js</span><div style="flex:1"></div><span style="color:#59e0a5">following</span></div>
+        <div style="flex:1;padding:10px 12px;font-size:10.5px;line-height:1.75;color:#7d8fa1">
+          <div><span style="color:#3d4d5e">14:03:22</span> <span style="color:#59e0a5">HACK</span> phantasy <span style="color:#e6c069">+$312.4m</span></div>
+          <div><span style="color:#3d4d5e">14:03:24</span> <span style="color:#4cc9e8">GROW</span> phantasy 92% → 100%</div>
+          <div><span style="color:#3d4d5e">14:03:26</span> <span style="color:#9d8cff">WEAKEN</span> sec 6.1 → 5.0</div>
+        </div>
+      </div>
+    </div>
+    <!-- right column -->
+    <div style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0">
+      <!-- money chart pane -->
+      <div style="flex:1;border:1px solid #161e28;border-radius:6px;background:#0a0e13;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:#0c1117;border-bottom:1px solid #1a232e;font-size:9.5px"><span style="color:#7d8fa1">○ 2 · money — 1h</span></div>
+        <div style="flex:1;display:flex;align-items:flex-end;padding:12px 14px;gap:10px">
+          <div>
+            <div style="font-size:16px;font-weight:700;color:#e6c069">$4.39t</div>
+            <div style="font-size:10px;color:#59e0a5">+18.2% / hr</div>
+          </div>
+          <svg width="220" height="64" viewBox="0 0 220 64" style="display:block;flex:1"><polyline points="0,56 20,52 40,54 60,44 80,46 100,34 120,36 140,24 160,26 180,12 220,5" fill="none" stroke="#e6c069" stroke-width="1.5"></polyline></svg>
+        </div>
+      </div>
+      <!-- gang mini pane -->
+      <div style="flex:1.2;border:1px solid #161e28;border-radius:6px;background:#0a0e13;display:flex;flex-direction:column;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:5px 10px;background:#0c1117;border-bottom:1px solid #1a232e;font-size:9.5px"><span style="color:#7d8fa1">○ 3 · gang — Slum Snakes</span><div style="flex:1"></div><span style="color:#e6c069">$872.7m/s</span></div>
+        <div style="flex:1;padding:8px 12px;font-size:10.5px;line-height:2">
+          <div style="display:flex;justify-content:space-between"><span style="color:#dbe7f0">Anansi</span><span style="color:#55677a">trafficking</span><span style="color:#59e0a5">×1.42 ▲</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#dbe7f0">Boa</span><span style="color:#55677a">trafficking</span><span style="color:#59e0a5">×1.39 ▲</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#dbe7f0">Cobra</span><span style="color:#55677a">trafficking</span><span style="color:#59e0a5">×1.41 ▲</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#dbe7f0">Diamondback</span><span style="color:#55677a">vigilante</span><span style="color:#3d4d5e">×1.08</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- keybind bar -->
+  <div style="height:28px;flex:none;background:#0c1016;border-top:1px solid #1a232e;display:flex;align-items:center;gap:16px;padding:0 12px;font-size:9.5px;color:#3d4d5e">
+    <span><span style="color:#7d8fa1">⌃B %</span> split ⇄</span>
+    <span><span style="color:#7d8fa1">⌃B "</span> split ⇅</span>
+    <span><span style="color:#7d8fa1">⌃B o</span> cycle panes</span>
+    <span><span style="color:#7d8fa1">⌃B z</span> zoom pane</span>
+    <span><span style="color:#7d8fa1">⌃B c</span> new view</span>
+    <div style="flex:1"></div>
+    <span>any game screen can be a pane</span>
+  </div>
+</div>
+</div></div>
+
+</div>
+<p class="dv-next">Try next: "phosphor-skin the terminal from <a class="dv-oid" href="#2a">2a</a>" · "put the metro map style from <a class="dv-oid" href="#3b">3b</a> on the world view" · "more experiments — go weirder"</p>
+</section>
+
+<section class="dv-turn" id="t2">
+<div class="dv-thd"><a class="dv-tid" href="#t2">2</a><span class="dv-tname">Terminal with command history (no tree), widget dashboard, VS Code-style script editor</span></div>
+<div class="dv-opts">
+
+<!-- ============ 2a TERMINAL v2 ============ -->
+<div class="dv-opt" id="2a"><div class="dv-olabel"><a class="dv-oid" href="#2a">2a</a>Terminal — command history + pins instead of a network tree; target panel only knows what you've scanned</div>
+<div class="dv-card" style="width:1340px">
+<div style="display:flex;min-height:720px;background:#080b0f">
+  <!-- history panel -->
+  <div style="width:250px;flex:none;border-right:1px solid #1a232e;background:#0a0e13;padding:16px 12px;display:flex;flex-direction:column;font-family:'JetBrains Mono',monospace">
+    <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.16em;padding:0 6px;margin-bottom:10px">HISTORY</div>
+    <div style="height:30px;border:1px solid #22303e;border-radius:8px;background:#0e141b;display:flex;align-items:center;gap:7px;padding:0 10px;margin-bottom:14px">
+      <span style="color:#55677a;font-size:11px">⌕</span><span style="font:400 11px 'IBM Plex Sans',sans-serif;color:#55677a">Search commands…</span>
+    </div>
+    <div style="font:600 9px 'JetBrains Mono',monospace;color:#3d4d5e;letter-spacing:.14em;padding:0 6px;margin-bottom:6px">PINNED</div>
+    <div style="display:flex;flex-direction:column;gap:3px;margin-bottom:14px">
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:#0e141b;border:1px solid #1a232e"><span style="color:#e6c069;font-size:9px">★</span><span style="font-size:11px;color:#dbe7f0;flex:1">run batcher.js --target phantasy</span><span style="color:#4cc9e8;font-size:11px">↻</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:#0e141b;border:1px solid #1a232e"><span style="color:#e6c069;font-size:9px">★</span><span style="font-size:11px;color:#dbe7f0;flex:1">scan-analyze 10</span><span style="color:#4cc9e8;font-size:11px">↻</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px;background:#0e141b;border:1px solid #1a232e"><span style="color:#e6c069;font-size:9px">★</span><span style="font-size:11px;color:#dbe7f0;flex:1">home; killall</span><span style="color:#4cc9e8;font-size:11px">↻</span></div>
+    </div>
+    <div style="font:600 9px 'JetBrains Mono',monospace;color:#3d4d5e;letter-spacing:.14em;padding:0 6px;margin-bottom:6px">THIS SESSION</div>
+    <div style="display:flex;flex-direction:column;gap:2px;font-size:11px">
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px;background:#152430;box-shadow:inset 2px 0 0 #4cc9e8"><span style="color:#4cc9e8">hack</span><div style="flex:1"></div><span style="color:#3d4d5e;font-size:9.5px">14:03</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px"><span style="color:#9fb1c1">ls</span><div style="flex:1"></div><span style="color:#3d4d5e;font-size:9.5px">14:02</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px"><span style="color:#9fb1c1">analyze</span><div style="flex:1"></div><span style="color:#3d4d5e;font-size:9.5px">14:02</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px"><span style="color:#9fb1c1">connect run4theh111z</span><div style="flex:1"></div><span style="color:#3d4d5e;font-size:9.5px">14:01</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px"><span style="color:#9fb1c1">scan-analyze 5</span><div style="flex:1"></div><span style="color:#3d4d5e;font-size:9.5px">13:58</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px"><span style="color:#9fb1c1">run BruteSSH.exe</span><div style="flex:1"></div><span style="color:#3d4d5e;font-size:9.5px">13:57</span></div>
+      <div style="display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px"><span style="color:#9fb1c1">nuke</span><div style="flex:1"></div><span style="color:#3d4d5e;font-size:9.5px">13:57</span></div>
+    </div>
+    <div style="font:600 9px 'JetBrains Mono',monospace;color:#3d4d5e;letter-spacing:.14em;padding:0 6px;margin:12px 0 6px">YESTERDAY</div>
+    <div style="display:flex;flex-direction:column;gap:2px;font-size:11px;opacity:.6">
+      <div style="padding:5px 8px;color:#9fb1c1">buy SQLInject.exe</div>
+      <div style="padding:5px 8px;color:#9fb1c1">run contract-482912.cct</div>
+    </div>
+    <div style="flex:1"></div>
+    <div style="font:400 9.5px/1.5 'IBM Plex Sans',sans-serif;color:#3d4d5e;padding:0 6px">Click to re-run · ⇧click to paste into input · ★ to pin</div>
+  </div>
+  <!-- terminal center -->
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <div style="height:44px;border-bottom:1px solid #1a232e;display:flex;align-items:center;gap:8px;padding:0 18px;font:500 11.5px 'JetBrains Mono',monospace">
+      <span style="color:#4cc9e8;background:#152430;border-radius:5px;padding:3px 8px">root@run4theh111z</span>
+      <div style="flex:1"></div>
+      <span style="color:#55677a;font-size:10.5px">session 02:41:07</span>
+    </div>
+    <div style="flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:10px;font-family:'JetBrains Mono',monospace">
+      <!-- scan-analyze block: discovery stays a command -->
+      <div style="background:#0c1117;border:1px solid #1a232e;border-radius:10px;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #131a22;font-size:11.5px">
+          <span style="color:#59e0a5">❯</span><span style="color:#dbe7f0">scan-analyze 2</span>
+          <div style="flex:1"></div><span style="color:#3d4d5e;font-size:10px">13:58</span><span style="color:#3d4d5e;font-size:11px">⌄</span>
+        </div>
+        <div style="padding:10px 14px;font-size:11px;line-height:1.75">
+          <div><span style="color:#3d4d5e">┌─</span> <span style="color:#4cc9e8;background:#10202b;border:1px solid #1f4451;border-radius:5px;padding:2px 8px">run4theh111z</span> <span style="color:#59e0a5">root</span> <span style="color:#55677a">· 512GB · hack 505</span></div>
+          <div style="padding-left:18px"><span style="color:#3d4d5e">├─</span> <span style="color:#4cc9e8;background:#10202b;border:1px solid #1f4451;border-radius:5px;padding:2px 8px">omega-net</span> <span style="color:#ee7272">locked 2/2 ports</span> <span style="color:#55677a">· hack 186</span></div>
+          <div style="padding-left:18px"><span style="color:#3d4d5e">└─</span> <span style="color:#4cc9e8;background:#10202b;border:1px solid #1f4451;border-radius:5px;padding:2px 8px">silver-helix</span> <span style="color:#ee7272">locked 3/3 ports</span> <span style="color:#55677a">· hack 301</span></div>
+        </div>
+      </div>
+      <!-- hack block -->
+      <div style="background:#0c1117;border:1px solid #1f4451;border-radius:10px;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #131a22;font-size:11.5px">
+          <span style="color:#59e0a5">❯</span><span style="color:#dbe7f0">hack</span>
+          <div style="flex:1"></div>
+          <span style="font-size:9.5px;color:#4cc9e8;background:#10202b;border-radius:4px;padding:2px 7px;letter-spacing:.1em">RUNNING</span>
+          <span style="color:#3d4d5e;font-size:10px">14:03</span>
+        </div>
+        <div style="padding:12px 14px">
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:6px"><span style="color:#7d8fa1">Attempting hack… ETA 24s</span><span style="color:#4cc9e8">68%</span></div>
+          <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:68%;height:100%;background:linear-gradient(90deg,#4cc9e8,#59e0a5)"></div></div>
+        </div>
+      </div>
+      <div style="flex:1"></div>
+      <!-- input with history recall -->
+      <div style="width:340px;background:#101823;border:1px solid #22303e;border-radius:10px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.5);margin-left:24px">
+        <div style="font:600 8.5px 'JetBrains Mono',monospace;color:#3d4d5e;letter-spacing:.14em;padding:5px 10px 3px">↑ HISTORY MATCHING "sc"</div>
+        <div style="display:flex;justify-content:space-between;padding:7px 10px;border-radius:6px;background:#152430;font-size:11.5px"><span style="color:#4cc9e8">scan-analyze 5</span><span style="color:#55677a;font-size:10px">13:58</span></div>
+        <div style="display:flex;justify-content:space-between;padding:7px 10px;font-size:11.5px"><span style="color:#9fb1c1">scan-analyze 10</span><span style="color:#e6c069;font-size:10px">★ pinned</span></div>
+        <div style="display:flex;justify-content:space-between;padding:7px 10px;font-size:11.5px"><span style="color:#9fb1c1">scp worm-v2.js n00dles</span><span style="color:#55677a;font-size:10px">yesterday</span></div>
+      </div>
+      <div style="border:1px solid #2a4152;border-radius:10px;background:#0d141c;padding:11px 14px;display:flex;align-items:center;gap:9px;font-size:12.5px">
+        <span style="color:#59e0a5">root@run4theh111z</span><span style="color:#3d4d5e">$</span>
+        <span style="color:#f0f6fb">sc</span>
+        <span style="width:8px;height:15px;background:#4cc9e8;display:inline-block"></span>
+      </div>
+      <div style="display:flex;gap:16px;font:400 10px 'IBM Plex Sans',sans-serif;color:#3d4d5e;padding:0 4px">
+        <span>↹ complete</span><span>↑↓ history</span><span>⌃R search history</span><span>⌘K palette</span>
+      </div>
+    </div>
+  </div>
+  <!-- target panel: only what you've discovered -->
+  <div style="width:280px;flex:none;border-left:1px solid #1a232e;background:#0a0e13;padding:18px 16px;display:flex;flex-direction:column;gap:14px">
+    <div>
+      <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.16em;margin-bottom:8px">CONNECTED TO</div>
+      <div style="font:700 15px 'JetBrains Mono',monospace;color:#4cc9e8">run4theh111z</div>
+      <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:2px">as of <span style="color:#9fb1c1">analyze · 14:02</span> — run again to refresh</div>
+    </div>
+    <div style="background:#0c1117;border:1px solid #1a232e;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+      <div>
+        <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#7d8fa1">Money</span><span style="font-family:'JetBrains Mono',monospace;color:#e6c069">$2.81b / $4.02b</span></div>
+        <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:70%;height:100%;background:#e6c069"></div></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#7d8fa1">Security</span><span style="font-family:'JetBrains Mono',monospace;color:#ee7272">12.4 <span style="color:#55677a">/ min 5.0</span></span></div>
+        <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:55%;height:100%;background:#ee7272"></div></div>
+      </div>
+    </div>
+    <div style="background:#0c1117;border:1px solid #1a232e;border-radius:10px;padding:12px 14px">
+      <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.16em;margin-bottom:9px">UNDISCOVERED</div>
+      <div style="font:400 10.5px/1.6 'IBM Plex Sans',sans-serif;color:#55677a">Backdoor status, ports and neighbors unknown for <span style="color:#9fb1c1;font-family:'JetBrains Mono',monospace">omega-net</span>. Run <span style="color:#4cc9e8;font-family:'JetBrains Mono',monospace">analyze</span> there to reveal.</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div style="height:34px;border-radius:8px;background:#4cc9e8;color:#06131a;font:600 11.5px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center">hack</div>
+      <div style="height:34px;border-radius:8px;border:1px solid #22303e;color:#9fb1c1;font:600 11.5px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center">weaken</div>
+    </div>
+  </div>
+</div>
+</div></div>
+
+<!-- ============ 2b DASHBOARD ============ -->
+<div class="dv-opt" id="2b"><div class="dv-olabel"><a class="dv-oid" href="#2b">2b</a>Custom dashboard — drag-and-drop widgets, shown in edit mode with the widget library open</div>
+<div class="dv-card" style="width:1340px">
+<div style="display:flex;min-height:760px">
+  <div style="flex:1;padding:22px 24px;min-width:0">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
+      <div style="font:700 20px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Dashboard</div>
+      <div style="font:400 12px 'IBM Plex Sans',sans-serif;color:#7d8fa1">My layout · run 14, day 3</div>
+      <div style="flex:1"></div>
+      <div style="display:flex;align-items:center;gap:7px;font:500 11.5px 'IBM Plex Sans',sans-serif;color:#4cc9e8;background:#152430;border:1px solid #1f4451;border-radius:8px;padding:7px 14px">✎ Editing layout — drag to arrange</div>
+      <div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:#06131a;background:#59e0a5;border-radius:8px;padding:7px 16px">Done</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:150px;gap:12px">
+      <!-- money widget 2x1 -->
+      <div style="grid-column:span 2;background:#0e141b;border:1px solid #22303e;border-radius:12px;padding:14px 16px;position:relative">
+        <div style="position:absolute;top:10px;right:12px;color:#3d4d5e;font-size:12px;letter-spacing:2px">⠿</div>
+        <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Money</div>
+        <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:6px">
+          <div>
+            <div style="font:700 24px 'JetBrains Mono',monospace;color:#e6c069">$4.349t</div>
+            <div style="font:500 11px 'JetBrains Mono',monospace;color:#59e0a5;margin-top:3px">+$1.42b/s · +18.2% this hour</div>
+          </div>
+          <svg width="210" height="58" viewBox="0 0 210 58" style="display:block"><polyline points="0,50 20,46 40,48 60,38 80,40 100,28 120,30 140,20 160,22 180,10 210,4" fill="none" stroke="#e6c069" stroke-width="1.5"></polyline></svg>
+        </div>
+      </div>
+      <!-- augment goal -->
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:12px;padding:14px 16px;position:relative">
+        <div style="position:absolute;top:10px;right:12px;color:#3d4d5e;font-size:12px;letter-spacing:2px">⠿</div>
+        <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Next goal</div>
+        <div style="font:600 13px 'IBM Plex Sans',sans-serif;color:#f0f6fb;margin-top:6px">The Red Pill</div>
+        <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#55677a">Daedalus</div>
+        <div style="margin-top:14px">
+          <div style="display:flex;justify-content:space-between;font:400 10px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:4px"><span>1.36k / 2.5m rep</span><span style="font-family:'JetBrains Mono',monospace;color:#4cc9e8">0.1%</span></div>
+          <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:2%;height:100%;background:#4cc9e8"></div></div>
+        </div>
+      </div>
+      <!-- gang -->
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:12px;padding:14px 16px;position:relative">
+        <div style="position:absolute;top:10px;right:12px;color:#3d4d5e;font-size:12px;letter-spacing:2px">⠿</div>
+        <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Gang · Slum Snakes</div>
+        <div style="font:700 18px 'JetBrains Mono',monospace;color:#e6c069;margin-top:6px">$872.7m/s</div>
+        <div style="display:flex;justify-content:space-between;font:400 10px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:12px;margin-bottom:4px"><span>Territory</span><span style="font-family:'JetBrains Mono',monospace;color:#dbe7f0">47.2%</span></div>
+        <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:47%;height:100%;background:#9d8cff"></div></div>
+        <div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#59e0a5;margin-top:8px">Wanted falling · 0% penalty</div>
+      </div>
+      <!-- scripts widget being dragged -->
+      <div style="grid-column:span 2;background:#101a25;border:1px solid #4cc9e8;border-radius:12px;padding:14px 16px;position:relative;transform:rotate(-1.2deg) translateY(-6px);box-shadow:0 22px 50px rgba(0,0,0,.6);z-index:3">
+        <div style="position:absolute;top:10px;right:12px;color:#4cc9e8;font-size:12px;letter-spacing:2px">⠿</div>
+        <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Active scripts</div>
+        <div style="display:flex;gap:24px;margin-top:8px">
+          <div><div style="font:700 18px 'JetBrains Mono',monospace;color:#f0f6fb">38</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">processes</div></div>
+          <div><div style="font:700 18px 'JetBrains Mono',monospace;color:#e6c069">$1.42b/s</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">income</div></div>
+          <div style="flex:1">
+            <div style="display:flex;justify-content:space-between;font:400 10px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:4px"><span>Network RAM</span><span style="font-family:'JetBrains Mono',monospace">1.21/2.11 TB</span></div>
+            <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px"><div style="width:26%;background:#4cc9e8"></div><div style="width:19%;background:#3aa3c4"></div><div style="width:13%;background:#2b7f9e"></div><div style="flex:1;background:#161e28"></div></div>
+          </div>
+        </div>
+      </div>
+      <!-- drop slot -->
+      <div style="grid-column:span 2;border:2px dashed #2a4152;border-radius:12px;display:flex;align-items:center;justify-content:center;font:500 11px 'IBM Plex Sans',sans-serif;color:#4cc9e8;background:rgba(76,201,232,.04)">Drop here</div>
+      <!-- hacknet -->
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:12px;padding:14px 16px;position:relative">
+        <div style="position:absolute;top:10px;right:12px;color:#3d4d5e;font-size:12px;letter-spacing:2px">⠿</div>
+        <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Hacknet</div>
+        <div style="font:700 18px 'JetBrains Mono',monospace;color:#e6c069;margin-top:6px">$28.4m/s</div>
+        <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:2px">23 nodes · all maxed</div>
+        <div style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#4cc9e8;margin-top:12px">Best buy: node 24 · $1.2b →</div>
+      </div>
+      <!-- stocks -->
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:12px;padding:14px 16px;position:relative">
+        <div style="position:absolute;top:10px;right:12px;color:#3d4d5e;font-size:12px;letter-spacing:2px">⠿</div>
+        <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Stock portfolio</div>
+        <div style="font:700 18px 'JetBrains Mono',monospace;color:#f0f6fb;margin-top:6px">$612.8b</div>
+        <div style="display:flex;flex-direction:column;gap:4px;margin-top:10px;font:500 10.5px 'JetBrains Mono',monospace">
+          <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">ECP</span><span style="color:#59e0a5">+4.2%</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">FSIG</span><span style="color:#59e0a5">+1.8%</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">OMGA</span><span style="color:#ee7272">−0.9%</span></div>
+        </div>
+      </div>
+      <!-- skills -->
+      <div style="grid-column:span 2;background:#0e141b;border:1px solid #22303e;border-radius:12px;padding:14px 16px;position:relative">
+        <div style="position:absolute;top:10px;right:12px;color:#3d4d5e;font-size:12px;letter-spacing:2px">⠿</div>
+        <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:10px">Skills</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 24px">
+          <div><div style="display:flex;justify-content:space-between;font:500 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:3px"><span style="color:#4cc9e8">Hack</span><span style="font-family:'JetBrains Mono',monospace;color:#f0f6fb">7,148</span></div><div style="height:4px;border-radius:2px;background:#1a232e"><div style="width:34%;height:100%;background:#4cc9e8;border-radius:2px"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between;font:500 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:3px"><span style="color:#dbe7f0">Str</span><span style="font-family:'JetBrains Mono',monospace;color:#f0f6fb">24,640</span></div><div style="height:4px;border-radius:2px;background:#1a232e"><div style="width:62%;height:100%;background:#5c7186;border-radius:2px"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between;font:500 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:3px"><span style="color:#dbe7f0">Agi</span><span style="font-family:'JetBrains Mono',monospace;color:#f0f6fb">22,171</span></div><div style="height:4px;border-radius:2px;background:#1a232e"><div style="width:58%;height:100%;background:#5c7186;border-radius:2px"></div></div></div>
+          <div><div style="display:flex;justify-content:space-between;font:500 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:3px"><span style="color:#f2a3c0">Cha</span><span style="font-family:'JetBrains Mono',monospace;color:#f0f6fb">2,080</span></div><div style="height:4px;border-radius:2px;background:#1a232e"><div style="width:9%;height:100%;background:#f2a3c0;border-radius:2px"></div></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- widget library -->
+  <div style="width:264px;flex:none;border-left:1px solid #1a232e;background:#0c1118;padding:20px 18px">
+    <div style="font:600 13px 'IBM Plex Sans',sans-serif;color:#f0f6fb;margin-bottom:4px">Widget library</div>
+    <div style="font:400 11px/1.5 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:16px">Drag onto the grid. Widgets resize to 1×1, 2×1 or 2×2.</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:11px 13px;display:flex;align-items:center;gap:10px"><span style="color:#e6c069;font-family:'JetBrains Mono',monospace;font-size:13px">$</span><div><div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Karma & kills</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">crime progress</div></div></div>
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:11px 13px;display:flex;align-items:center;gap:10px"><span style="color:#4cc9e8;font-family:'JetBrains Mono',monospace;font-size:13px">❯</span><div><div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Mini terminal</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">run commands inline</div></div></div>
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:11px 13px;display:flex;align-items:center;gap:10px"><span style="color:#9d8cff;font-family:'JetBrains Mono',monospace;font-size:13px">◆</span><div><div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Backdoor targets</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">faction servers in reach</div></div></div>
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:11px 13px;display:flex;align-items:center;gap:10px"><span style="color:#59e0a5;font-family:'JetBrains Mono',monospace;font-size:13px">⚑</span><div><div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Faction rep goals</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">closest augment unlocks</div></div></div>
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:11px 13px;display:flex;align-items:center;gap:10px"><span style="color:#e6c069;font-family:'JetBrains Mono',monospace;font-size:13px">▤</span><div><div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Script log tail</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">follow any running script</div></div></div>
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:11px 13px;display:flex;align-items:center;gap:10px"><span style="color:#9fb1c1;font-family:'JetBrains Mono',monospace;font-size:13px">◉</span><div><div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Sleeves</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">tasks & shock recovery</div></div></div>
+    </div>
+    <div style="height:1px;background:#1a232e;margin:16px 0"></div>
+    <div style="font:400 10.5px/1.6 'IBM Plex Sans',sans-serif;color:#55677a">Layouts are saved per BitNode. Widgets only show mechanics you've unlocked.</div>
+  </div>
+</div>
+</div></div>
+
+<!-- ============ 2c SCRIPT EDITOR ============ -->
+<div class="dv-opt" id="2c"><div class="dv-olabel"><a class="dv-oid" href="#2c">2c</a>Script editor — VS Code-style: split panes, quick-open across servers, outline, live RAM in status bar</div>
+<div class="dv-card" style="width:1340px">
+<div style="display:flex;flex-direction:column;min-height:780px;background:#0a0d12;font-family:'JetBrains Mono',monospace;position:relative">
+  <!-- quick open overlay -->
+  <div style="position:absolute;left:50%;top:52px;transform:translateX(-50%);width:480px;background:#101823;border:1px solid #2a4152;border-radius:12px;box-shadow:0 24px 60px rgba(0,0,0,.65);z-index:5;padding:8px">
+    <div style="display:flex;align-items:center;gap:9px;border:1px solid #22303e;border-radius:8px;background:#0d141c;padding:9px 12px;font-size:12.5px;margin-bottom:6px">
+      <span style="color:#55677a">⌕</span><span style="color:#f0f6fb">batch</span><span style="width:7px;height:14px;background:#4cc9e8;display:inline-block"></span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:7px;background:#152430;font-size:11.5px"><span style="color:#f0f6fb"><span style="color:#4cc9e8">batch</span>er.js</span><span style="color:#55677a;font-size:10px">home</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-size:11.5px"><span style="color:#9fb1c1"><span style="color:#4cc9e8">batch</span>-helper.js</span><span style="color:#55677a;font-size:10px">home/shared</span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;font-size:11.5px"><span style="color:#9fb1c1">proto-<span style="color:#4cc9e8">batch</span>.js</span><span style="color:#e6c069;font-size:10px">pserv-3</span></div>
+    <div style="display:flex;gap:14px;padding:8px 10px 4px;font:400 9.5px 'IBM Plex Sans',sans-serif;color:#3d4d5e"><span>⌘P files</span><span>⌘⇧O symbols</span><span>⌘⇧F search all servers</span></div>
+  </div>
+  <!-- title tabs row -->
+  <div style="display:flex;align-items:stretch;border-bottom:1px solid #1a232e;background:#0c1016">
+    <div style="width:46px;flex:none"></div>
+    <div style="display:flex;align-items:center;gap:8px;padding:0 16px;height:38px;background:#0a0d12;border-right:1px solid #1a232e;border-top:2px solid #4cc9e8;font-size:11.5px;color:#f0f6fb">bootstrap.js <span style="color:#3d4d5e">×</span></div>
+    <div style="display:flex;align-items:center;gap:8px;padding:0 16px;height:38px;border-right:1px solid #1a232e;font-size:11.5px;color:#7d8fa1">batcher.js <span style="color:#4cc9e8;font-size:9px">●</span></div>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:10px;padding:0 14px;font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">⫿⫿ split · Monaco (VS Code engine)</div>
+  </div>
+  <div style="flex:1;display:flex;min-height:0">
+    <!-- activity bar -->
+    <div style="width:46px;flex:none;background:#0c1016;border-right:1px solid #1a232e;display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:2px">
+      <div style="width:34px;height:34px;border-radius:8px;background:#152430;color:#4cc9e8;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:inset 2px 0 0 #4cc9e8">▤</div>
+      <div style="width:34px;height:34px;border-radius:8px;color:#5c7186;display:flex;align-items:center;justify-content:center;font-size:13px">⌕</div>
+      <div style="width:34px;height:34px;border-radius:8px;color:#5c7186;display:flex;align-items:center;justify-content:center;font-size:13px">◈</div>
+      <div style="width:34px;height:34px;border-radius:8px;color:#5c7186;display:flex;align-items:center;justify-content:center;font-size:13px">❯</div>
+    </div>
+    <!-- explorer -->
+    <div style="width:218px;flex:none;background:#0b0f14;border-right:1px solid #1a232e;padding:12px 0;display:flex;flex-direction:column">
+      <div style="font:600 9px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.14em;padding:0 14px;margin-bottom:8px">FILES · HOME</div>
+      <div style="font-size:11.5px;display:flex;flex-direction:column">
+        <div style="padding:4px 14px;color:#9fb1c1">⌄ shared/</div>
+        <div style="padding:4px 14px 4px 28px;color:#9fb1c1">logger.js</div>
+        <div style="padding:4px 14px 4px 28px;color:#9fb1c1">batch-helper.js</div>
+        <div style="padding:4px 14px;background:#152430;color:#4cc9e8;box-shadow:inset 2px 0 0 #4cc9e8">bootstrap.js</div>
+        <div style="padding:4px 14px;color:#9fb1c1">batcher.js <span style="color:#4cc9e8;font-size:9px">●</span></div>
+        <div style="padding:4px 14px;color:#9fb1c1">gang-manager.js</div>
+        <div style="padding:4px 14px;color:#9fb1c1">stock-trader.js</div>
+        <div style="padding:4px 14px;color:#55677a">notes.txt</div>
+      </div>
+      <div style="font:600 9px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.14em;padding:0 14px;margin:14px 0 8px">OTHER SERVERS</div>
+      <div style="font-size:11.5px;display:flex;flex-direction:column">
+        <div style="padding:4px 14px;color:#7d8fa1">› pserv-3 <span style="color:#3d4d5e;font-size:10px">2 files</span></div>
+        <div style="padding:4px 14px;color:#7d8fa1">› run4theh111z <span style="color:#3d4d5e;font-size:10px">4 files</span></div>
+      </div>
+      <div style="flex:1"></div>
+      <div style="font:600 9px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.14em;padding:0 14px;margin-bottom:8px">OUTLINE — BOOTSTRAP.JS</div>
+      <div style="font-size:11px;display:flex;flex-direction:column;padding-bottom:4px">
+        <div style="padding:3px 14px;color:#9d8cff">ƒ main(ns)</div>
+        <div style="padding:3px 14px 3px 26px;color:#9fb1c1">ƒ trainCombat()</div>
+        <div style="padding:3px 14px 3px 26px;color:#9fb1c1">ƒ buyPrograms()</div>
+        <div style="padding:3px 14px;color:#e6c069">□ COMBAT</div>
+        <div style="padding:3px 14px;color:#e6c069">□ REST</div>
+      </div>
+    </div>
+    <!-- split editors -->
+    <div style="flex:1;display:flex;min-width:0">
+      <!-- pane 1 -->
+      <div style="flex:1;border-right:1px solid #1a232e;display:flex;flex-direction:column;min-width:0">
+        <div style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-bottom:1px solid #131a22;font-size:10.5px;color:#55677a">home <span style="color:#3d4d5e">›</span> bootstrap.js <span style="color:#3d4d5e">›</span> <span style="color:#9d8cff">main()</span></div>
+        <div style="flex:1;padding:12px 0;font-size:11.5px;line-height:1.85">
+          <div style="display:flex"><span style="width:42px;text-align:right;color:#2c3947;padding-right:14px;flex:none">1</span><span><span style="color:#9d8cff">import</span> <span style="color:#dbe7f0">{ LogLevel }</span> <span style="color:#9d8cff">from</span> <span style="color:#59e0a5">"shared/logger"</span>;</span></div>
+          <div style="display:flex"><span style="width:42px;text-align:right;color:#2c3947;padding-right:14px;flex:none">2</span><span><span style="color:#55677a">// broke early game — auto-hack raises level</span></span></div>
+          <div style="display:flex"><span style="width:42px;text-align:right;color:#2c3947;padding-right:14px;flex:none">3</span><span><span style="color:#9d8cff">const</span> <span style="color:#dbe7f0">HACK_COURSE</span> = <span style="color:#59e0a5">"Computer Science"</span>;</span></div>
+          <div style="display:flex"><span style="width:42px;text-align:right;color:#2c3947;padding-right:14px;flex:none">4</span><span><span style="color:#9d8cff">const</span> <span style="color:#dbe7f0">TRAVEL_COST</span> = <span style="color:#e6c069">200_000</span>;</span></div>
+          <div style="display:flex"><span style="width:42px;text-align:right;color:#2c3947;padding-right:14px;flex:none">5</span><span><span style="color:#9d8cff">const</span> <span style="color:#dbe7f0">COMBAT</span> = [<span style="color:#59e0a5">"str"</span>, <span style="color:#59e0a5">"def"</span>, <span style="color:#59e0a5">"dex"</span>, <span style="color:#59e0a5">"agi"</span>];</span></div>
+          <div style="display:flex"><span style="width:42px;text-align:right;color:#2c3947;padding-right:14px;flex:none">6</span><span></span></div>
+          <div style="display:flex;background:#0e1620"><span style="width:42px;text-align:right;color:#4cc9e8;padding-right:14px;flex:none">7</span><span><span style="color:#9d8cff">export async function</span> <span style="color:#4cc9e8">main</span>(<span style="color:#dbe7f0">ns</span>) {</span></div>
+          <div style="display:flex"><span style="width:42px;text-align:right;color:#2c3947;padding-right:14px;flex:none">8</span><span>  <span style="color:#dbe7f0">ns</span>.<span style="color:#4cc9e8">disableLog</span>(<span style="color:#59e0a5">"ALL"</span>);</span></div>
+          <div style="display:flex"><span style="width:42px;text-align:right;color:#2c3947;padding-right:14px;flex:none">9</span><span>  <span style="color:#9d8cff">const</span> <span style="color:#dbe7f0">flags</span> = <span style="color:#dbe7f0">ns</span>.<span style="color:#4cc9e8">flags</span>([[<span style="color:#59e0a5">"target"</span>, <span style="color:#e6c069">50</span>]]);</span></div>
+          <div style="display:flex"><span style="width:42px;text-align:right;color:#2c3947;padding-right:14px;flex:none">10</span><span>  <span style="color:#9d8cff">await</span> <span style="color:#4cc9e8">trainCombat</span>(<span style="color:#dbe7f0">ns</span>, <span style="color:#dbe7f0">flags</span>.<span style="color:#dbe7f0">target</span>);</span></div>
+          <div style="display:flex"><span style="width:42px;text-align:right;color:#2c3947;padding-right:14px;flex:none">11</span><span>}</span></div>
+        </div>
+        <!-- inline NS API hover -->
+        <div style="margin:0 14px 12px 56px;width:330px;background:#101823;border:1px solid #2a4152;border-radius:10px;padding:11px 13px;box-shadow:0 14px 34px rgba(0,0,0,.5)">
+          <div style="font-size:11px;color:#4cc9e8">ns.flags(schema): <span style="color:#9d8cff">{ [key]: value }</span></div>
+          <div style="font:400 10.5px/1.55 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:5px">Parse script arguments against a schema. <span style="color:#4cc9e8">NS API docs ↗</span></div>
+          <div style="font-size:10px;color:#e6c069;margin-top:5px">RAM cost: 0 GB</div>
+        </div>
+      </div>
+      <!-- pane 2 -->
+      <div style="width:38%;flex:none;display:flex;flex-direction:column;min-width:0">
+        <div style="display:flex;align-items:center;gap:6px;padding:7px 14px;border-bottom:1px solid #131a22;font-size:10.5px;color:#55677a">home <span style="color:#3d4d5e">›</span> shared/ <span style="color:#3d4d5e">›</span> logger.js</div>
+        <div style="flex:1;padding:12px 0;font-size:11.5px;line-height:1.85">
+          <div style="display:flex"><span style="width:38px;text-align:right;color:#2c3947;padding-right:12px;flex:none">1</span><span><span style="color:#9d8cff">export const</span> <span style="color:#dbe7f0">LogLevel</span> = {</span></div>
+          <div style="display:flex"><span style="width:38px;text-align:right;color:#2c3947;padding-right:12px;flex:none">2</span><span>  <span style="color:#dbe7f0">DEBUG</span>: <span style="color:#e6c069">0</span>,</span></div>
+          <div style="display:flex"><span style="width:38px;text-align:right;color:#2c3947;padding-right:12px;flex:none">3</span><span>  <span style="color:#dbe7f0">INFO</span>: <span style="color:#e6c069">1</span>,</span></div>
+          <div style="display:flex"><span style="width:38px;text-align:right;color:#2c3947;padding-right:12px;flex:none">4</span><span>  <span style="color:#dbe7f0">WARN</span>: <span style="color:#e6c069">2</span>,</span></div>
+          <div style="display:flex"><span style="width:38px;text-align:right;color:#2c3947;padding-right:12px;flex:none">5</span><span>};</span></div>
+          <div style="display:flex"><span style="width:38px;text-align:right;color:#2c3947;padding-right:12px;flex:none">6</span><span></span></div>
+          <div style="display:flex"><span style="width:38px;text-align:right;color:#2c3947;padding-right:12px;flex:none">7</span><span><span style="color:#9d8cff">export function</span> <span style="color:#4cc9e8">log</span>(<span style="color:#dbe7f0">ns, lvl, msg</span>) {</span></div>
+          <div style="display:flex"><span style="width:38px;text-align:right;color:#2c3947;padding-right:12px;flex:none">8</span><span>  <span style="color:#dbe7f0">ns</span>.<span style="color:#4cc9e8">print</span>(<span style="color:#59e0a5">`[${lvl}] ${msg}`</span>);</span></div>
+          <div style="display:flex"><span style="width:38px;text-align:right;color:#2c3947;padding-right:12px;flex:none">9</span><span>}</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- bottom panel -->
+  <div style="height:130px;flex:none;border-top:1px solid #1a232e;background:#0b0f14;display:flex;flex-direction:column">
+    <div style="display:flex;gap:2px;padding:6px 12px 0;font:500 10.5px 'IBM Plex Sans',sans-serif">
+      <div style="color:#4cc9e8;padding:5px 12px;border-bottom:2px solid #4cc9e8">Logs · batcher.js</div>
+      <div style="color:#7d8fa1;padding:5px 12px">Problems <span style="color:#59e0a5">0</span></div>
+      <div style="color:#7d8fa1;padding:5px 12px">NS API search</div>
+      <div style="color:#7d8fa1;padding:5px 12px">Terminal</div>
+    </div>
+    <div style="flex:1;padding:8px 16px;font-size:10.5px;line-height:1.8;color:#7d8fa1;overflow:hidden">
+      <div><span style="color:#3d4d5e">14:03:22</span> <span style="color:#59e0a5">HACK</span> phantasy — <span style="color:#e6c069">+$312.4m</span> (batch 2,041)</div>
+      <div><span style="color:#3d4d5e">14:03:24</span> <span style="color:#4cc9e8">GROW</span> phantasy — money 92% → 100%</div>
+      <div><span style="color:#3d4d5e">14:03:26</span> <span style="color:#9d8cff">WEAKEN</span> phantasy — security 6.1 → 5.0</div>
+    </div>
+  </div>
+  <!-- status bar -->
+  <div style="height:28px;flex:none;background:#0c1016;border-top:1px solid #1a232e;display:flex;align-items:center;gap:18px;padding:0 14px;font-size:10px">
+    <span style="color:#59e0a5">✓ no problems</span>
+    <span style="color:#e6c069">RAM 55.80 GB <span style="color:#55677a">— fits home (128 GB)</span></span>
+    <span style="color:#55677a">bootstrap.js · JavaScript</span>
+    <div style="flex:1"></div>
+    <span style="color:#55677a">Ln 9, Col 41</span>
+    <span style="color:#55677a">Spaces: 4</span>
+    <span style="color:#4cc9e8">Run ▸ home</span>
+  </div>
+</div>
+</div></div>
+
+</div>
+<p class="dv-next">Try next: "make the dashboard widgets smaller/denser" · "show <a class="dv-oid" href="#2c">2c</a> with the NS API search panel open" · "combine <a class="dv-oid" href="#2a">2a</a>'s history into <a class="dv-oid" href="#2b">2b</a> as a widget"</p>
+</section>
+
+<section class="dv-turn" id="t1">
+<div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">Bitburner interface — modernization concepts</span></div>
+<p class="dv-intro">System: dark near-black surfaces, IBM Plex Sans for UI + JetBrains Mono reserved for numbers/code/terminal. Color carries meaning only — cyan = interactive/rep, gold = money, green = gains, red = danger. Core moves: icon rail replaces the tall sidebar, a ⌘K palette for navigation, and every raw counter becomes progress toward a goal.</p>
+<div class="dv-opts">
+
+<!-- ============ 1a SHELL + FACTIONS ============ -->
+<div class="dv-opt" id="1a"><div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a>App shell + Factions — icon rail, docked HUD, goal-anchored reputation</div>
+<div class="dv-card" style="width:1340px">
+<div style="display:flex;min-height:820px">
+  <!-- rail -->
+  <div style="width:60px;background:#0c1016;border-right:1px solid #1a232e;display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:4px;flex:none">
+    <div style="width:32px;height:32px;border-radius:8px;background:#4cc9e8;color:#06131a;font:700 14px 'JetBrains Mono',monospace;display:flex;align-items:center;justify-content:center;margin-bottom:10px">b</div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:500 15px 'JetBrains Mono',monospace">❯</div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:600 11px 'JetBrains Mono',monospace">{ }</div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:500 15px 'JetBrains Mono',monospace">▤</div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:500 15px 'JetBrains Mono',monospace;position:relative">⌗<div style="position:absolute;top:2px;right:2px;min-width:14px;height:14px;border-radius:7px;background:#ee7272;color:#fff;font:700 9px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center">2</div></div>
+    <div style="width:28px;height:1px;background:#1e2833;margin:8px 0"></div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:500 15px 'JetBrains Mono',monospace">◉</div>
+    <div style="width:36px;height:36px;border-radius:9px;background:#152430;color:#4cc9e8;font:500 15px 'JetBrains Mono',monospace;display:flex;align-items:center;justify-content:center;box-shadow:inset 2px 0 0 #4cc9e8">⚑</div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:500 15px 'JetBrains Mono',monospace">◈</div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:500 15px 'JetBrains Mono',monospace">⬢</div>
+    <div style="width:28px;height:1px;background:#1e2833;margin:8px 0"></div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:500 15px 'JetBrains Mono',monospace">⌂</div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:500 15px 'JetBrains Mono',monospace">✈</div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:500 15px 'JetBrains Mono',monospace">☷</div>
+    <div style="flex:1"></div>
+    <div style="width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;color:#5c7186;font:500 15px 'JetBrains Mono',monospace">⚙</div>
+  </div>
+  <!-- main -->
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <!-- topbar -->
+    <div style="height:52px;border-bottom:1px solid #1a232e;display:flex;align-items:center;gap:16px;padding:0 20px;background:#0b0f15">
+      <div style="font:500 12.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Character <span style="color:#3d4d5e">/</span> <span style="color:#dbe7f0;font-weight:600">Factions</span></div>
+      <div style="flex:1"></div>
+      <div style="width:340px;height:32px;border:1px solid #22303e;border-radius:8px;background:#0e141b;display:flex;align-items:center;gap:8px;padding:0 10px">
+        <span style="color:#55677a;font-size:12px">⌕</span>
+        <span style="font:400 12px 'IBM Plex Sans',sans-serif;color:#55677a">Jump to anything…</span>
+        <div style="flex:1"></div>
+        <span style="font:500 10px 'JetBrains Mono',monospace;color:#55677a;border:1px solid #22303e;border-radius:4px;padding:2px 5px">⌘K</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;font:600 13px 'JetBrains Mono',monospace;color:#e6c069">$4.349t</div>
+      <div style="display:flex;align-items:center;gap:6px;font:500 11px 'JetBrains Mono',monospace;color:#59e0a5;background:#10231b;border:1px solid #1c3a2c;border-radius:20px;padding:4px 10px">HP 1,338<span style="color:#3d5f4c">/1,338</span></div>
+    </div>
+    <div style="flex:1;display:flex;min-height:0">
+      <!-- content -->
+      <div style="flex:1;padding:24px 24px 28px;min-width:0">
+        <!-- gang hero -->
+        <div style="background:linear-gradient(135deg,#101823 0%,#0d131b 60%);border:1px solid #223140;border-radius:12px;padding:18px 20px;display:flex;align-items:center;gap:28px;margin-bottom:24px">
+          <div style="min-width:200px">
+            <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#9d8cff;letter-spacing:.14em;margin-bottom:5px">YOUR GANG</div>
+            <div style="font:700 19px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Slum Snakes</div>
+            <div style="font:400 11.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:3px">12 / 12 members · 1 augmentation left</div>
+          </div>
+          <div style="width:1px;height:44px;background:#22303e"></div>
+          <div>
+            <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:3px">Income</div>
+            <div style="font:600 15px 'JetBrains Mono',monospace;color:#e6c069">$872.65m<span style="font-size:11px;color:#8a7a4d">/sec</span></div>
+          </div>
+          <div>
+            <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:3px">Respect</div>
+            <div style="font:600 15px 'JetBrains Mono',monospace;color:#dbe7f0">251.81m <span style="font-size:10.5px;color:#59e0a5">+65.4k/s</span></div>
+          </div>
+          <div style="flex:1;max-width:260px">
+            <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:5px"><span>Territory</span><span style="font-family:'JetBrains Mono',monospace;color:#dbe7f0">47.2%</span></div>
+            <div style="height:6px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:47%;height:100%;background:linear-gradient(90deg,#9d8cff,#4cc9e8)"></div></div>
+          </div>
+          <div style="height:34px;padding:0 18px;border-radius:8px;background:#4cc9e8;color:#06131a;font:600 12.5px 'IBM Plex Sans',sans-serif;display:flex;align-items:center">Manage gang</div>
+        </div>
+        <!-- section head -->
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+          <div style="font:600 13.5px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Joined factions <span style="color:#55677a;font-weight:400">· 13</span></div>
+          <div style="flex:1"></div>
+          <div style="display:flex;gap:6px">
+            <div style="font:500 11px 'IBM Plex Sans',sans-serif;color:#06131a;background:#4cc9e8;border-radius:20px;padding:5px 12px">Closest to unlock</div>
+            <div style="font:500 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:20px;padding:5px 12px">Reputation</div>
+            <div style="font:500 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:20px;padding:5px 12px">Favor</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px;font:400 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-left:8px">
+            <div style="width:28px;height:16px;border-radius:8px;background:#164a3a;position:relative"><div style="position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:6px;background:#59e0a5"></div></div>
+            Can buy augments
+          </div>
+        </div>
+        <!-- faction rows -->
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <!-- row template: name+tags | rep bar to goal | favor | augs | chevron -->
+          <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:13px 16px;display:flex;align-items:center;gap:18px">
+            <div style="width:210px;flex:none">
+              <div style="font:600 13.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb;display:flex;align-items:center;gap:8px">Illuminati <span style="font:600 8.5px 'JetBrains Mono',monospace;color:#4cc9e8;border:1px solid #1f4451;border-radius:4px;padding:2px 5px;letter-spacing:.1em">HACK</span></div>
+              <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:2px">Working: Hacking contracts</div>
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:5px"><span style="color:#7d8fa1">3.855m rep</span><span style="color:#4cc9e8;font-family:'JetBrains Mono',monospace">212k to QLink</span></div>
+              <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:86%;height:100%;background:#4cc9e8"></div></div>
+            </div>
+            <div style="width:80px;text-align:right;flex:none"><div style="font:600 13px 'JetBrains Mono',monospace;color:#dbe7f0">184.5</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">favor</div></div>
+            <div style="width:110px;flex:none;text-align:right"><span style="font:600 10.5px 'IBM Plex Sans',sans-serif;color:#59e0a5;background:#10231b;border:1px solid #1c3a2c;border-radius:20px;padding:4px 10px">1 augment</span></div>
+            <div style="color:#55677a;font-size:14px">›</div>
+          </div>
+          <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:13px 16px;display:flex;align-items:center;gap:18px">
+            <div style="width:210px;flex:none">
+              <div style="font:600 13.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb;display:flex;align-items:center;gap:8px">Daedalus <span style="font:600 8.5px 'JetBrains Mono',monospace;color:#ee7272;border:1px solid #4a2530;border-radius:4px;padding:2px 5px;letter-spacing:.1em">ENDGAME</span></div>
+              <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:2px">Idle</div>
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:5px"><span style="color:#7d8fa1">1.355k rep</span><span style="color:#7d8fa1;font-family:'JetBrains Mono',monospace">2.498m to The Red Pill</span></div>
+              <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:2%;height:100%;background:#4cc9e8"></div></div>
+            </div>
+            <div style="width:80px;text-align:right;flex:none"><div style="font:600 13px 'JetBrains Mono',monospace;color:#dbe7f0">1.96</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">favor</div></div>
+            <div style="width:110px;flex:none;text-align:right"><span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;border:1px solid #22303e;border-radius:20px;padding:4px 10px">none left</span></div>
+            <div style="color:#55677a;font-size:14px">›</div>
+          </div>
+          <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:13px 16px;display:flex;align-items:center;gap:18px">
+            <div style="width:210px;flex:none">
+              <div style="font:600 13.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb;display:flex;align-items:center;gap:8px">MegaCorp <span style="font:600 8.5px 'JetBrains Mono',monospace;color:#e6c069;border:1px solid #4a4025;border-radius:4px;padding:2px 5px;letter-spacing:.1em">CORP</span></div>
+              <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:2px">Employed: Software Engineer</div>
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:5px"><span style="color:#7d8fa1">1.355k rep</span><span style="color:#7d8fa1;font-family:'JetBrains Mono',monospace">198.6k to CordiARC Fusion Reactor</span></div>
+              <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:8%;height:100%;background:#4cc9e8"></div></div>
+            </div>
+            <div style="width:80px;text-align:right;flex:none"><div style="font:600 13px 'JetBrains Mono',monospace;color:#dbe7f0">66.98</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">favor</div></div>
+            <div style="width:110px;flex:none;text-align:right"><span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;border:1px solid #22303e;border-radius:20px;padding:4px 10px">none left</span></div>
+            <div style="color:#55677a;font-size:14px">›</div>
+          </div>
+          <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:13px 16px;display:flex;align-items:center;gap:18px">
+            <div style="width:210px;flex:none">
+              <div style="font:600 13.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb;display:flex;align-items:center;gap:8px">Blade Industries <span style="font:600 8.5px 'JetBrains Mono',monospace;color:#e6c069;border:1px solid #4a4025;border-radius:4px;padding:2px 5px;letter-spacing:.1em">CORP</span></div>
+              <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:2px">Idle</div>
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:5px"><span style="color:#7d8fa1">9.966k rep</span><span style="color:#7d8fa1;font-family:'JetBrains Mono',monospace">115k to Neuralstimulator</span></div>
+              <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:9%;height:100%;background:#4cc9e8"></div></div>
+            </div>
+            <div style="width:80px;text-align:right;flex:none"><div style="font:600 13px 'JetBrains Mono',monospace;color:#dbe7f0">0.32</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">favor</div></div>
+            <div style="width:110px;flex:none;text-align:right"><span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;border:1px solid #22303e;border-radius:20px;padding:4px 10px">none left</span></div>
+            <div style="color:#55677a;font-size:14px">›</div>
+          </div>
+          <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:13px 16px;display:flex;align-items:center;gap:18px">
+            <div style="width:210px;flex:none">
+              <div style="font:600 13.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb;display:flex;align-items:center;gap:8px">NWO <span style="font:600 8.5px 'JetBrains Mono',monospace;color:#e6c069;border:1px solid #4a4025;border-radius:4px;padding:2px 5px;letter-spacing:.1em">CORP</span></div>
+              <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:2px">Idle</div>
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:5px"><span style="color:#7d8fa1">3.855k rep</span><span style="color:#7d8fa1;font-family:'JetBrains Mono',monospace">71.1k to Xanipher</span></div>
+              <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:5%;height:100%;background:#4cc9e8"></div></div>
+            </div>
+            <div style="width:80px;text-align:right;flex:none"><div style="font:600 13px 'JetBrains Mono',monospace;color:#dbe7f0">0.32</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">favor</div></div>
+            <div style="width:110px;flex:none;text-align:right"><span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;border:1px solid #22303e;border-radius:20px;padding:4px 10px">none left</span></div>
+            <div style="color:#55677a;font-size:14px">›</div>
+          </div>
+          <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:13px 16px;display:flex;align-items:center;gap:18px">
+            <div style="width:210px;flex:none">
+              <div style="font:600 13.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb;display:flex;align-items:center;gap:8px">BitRunners <span style="font:600 8.5px 'JetBrains Mono',monospace;color:#4cc9e8;border:1px solid #1f4451;border-radius:4px;padding:2px 5px;letter-spacing:.1em">HACK</span></div>
+              <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:2px">Idle</div>
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:5px"><span style="color:#7d8fa1">1.355k rep</span><span style="color:#7d8fa1;font-family:'JetBrains Mono',monospace">23.6k to Cranial Signal Processor</span></div>
+              <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:6%;height:100%;background:#4cc9e8"></div></div>
+            </div>
+            <div style="width:80px;text-align:right;flex:none"><div style="font:600 13px 'JetBrains Mono',monospace;color:#dbe7f0">0.32</div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">favor</div></div>
+            <div style="width:110px;flex:none;text-align:right"><span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#55677a;border:1px solid #22303e;border-radius:20px;padding:4px 10px">none left</span></div>
+            <div style="color:#55677a;font-size:14px">›</div>
+          </div>
+        </div>
+        <div style="margin-top:16px;font:400 11.5px 'IBM Plex Sans',sans-serif;color:#55677a;text-align:center">7 more factions · <span style="color:#4cc9e8">show all</span></div>
+      </div>
+      <!-- HUD -->
+      <div style="width:272px;flex:none;border-left:1px solid #1a232e;background:#0c1118;padding:18px 16px;display:flex;flex-direction:column;gap:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between">
+          <div style="font:600 10px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.16em">OVERVIEW</div>
+          <div style="font:400 12px 'JetBrains Mono',monospace;color:#55677a">⌃</div>
+        </div>
+        <div style="display:flex;align-items:flex-end;justify-content:space-between">
+          <div>
+            <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:2px">Money</div>
+            <div style="font:700 18px 'JetBrains Mono',monospace;color:#e6c069">$4.349t</div>
+            <div style="font:500 10px 'JetBrains Mono',monospace;color:#59e0a5;margin-top:2px">+$1.42b/s</div>
+          </div>
+          <svg width="88" height="30" viewBox="0 0 88 30" style="display:block"><polyline points="0,26 12,24 24,25 36,19 48,20 60,13 72,10 88,4" fill="none" stroke="#e6c069" stroke-width="1.5"></polyline></svg>
+        </div>
+        <div style="height:1px;background:#1a232e"></div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div>
+            <div style="display:flex;justify-content:space-between;font:500 11px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#4cc9e8">Hack</span><span style="font-family:'JetBrains Mono',monospace;color:#f0f6fb">7,148</span></div>
+            <div style="height:4px;border-radius:2px;background:#1a232e;overflow:hidden"><div style="width:34%;height:100%;background:#4cc9e8"></div></div>
+            <div style="font:400 9.5px 'JetBrains Mono',monospace;color:#55677a;margin-top:3px">+2.1m exp/s · lvl 7,149 in 41s</div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font:500 11px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#dbe7f0">Strength</span><span style="font-family:'JetBrains Mono',monospace;color:#f0f6fb">24,640</span></div>
+            <div style="height:4px;border-radius:2px;background:#1a232e;overflow:hidden"><div style="width:62%;height:100%;background:#5c7186"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font:500 11px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#dbe7f0">Defense</span><span style="font-family:'JetBrains Mono',monospace;color:#f0f6fb">13,289</span></div>
+            <div style="height:4px;border-radius:2px;background:#1a232e;overflow:hidden"><div style="width:41%;height:100%;background:#5c7186"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font:500 11px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#dbe7f0">Dexterity</span><span style="font-family:'JetBrains Mono',monospace;color:#f0f6fb">1,366</span></div>
+            <div style="height:4px;border-radius:2px;background:#1a232e;overflow:hidden"><div style="width:12%;height:100%;background:#5c7186"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font:500 11px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#dbe7f0">Agility</span><span style="font-family:'JetBrains Mono',monospace;color:#f0f6fb">22,171</span></div>
+            <div style="height:4px;border-radius:2px;background:#1a232e;overflow:hidden"><div style="width:58%;height:100%;background:#5c7186"></div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font:500 11px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#f2a3c0">Charisma</span><span style="font-family:'JetBrains Mono',monospace;color:#f0f6fb">2,080</span></div>
+            <div style="height:4px;border-radius:2px;background:#1a232e;overflow:hidden"><div style="width:9%;height:100%;background:#f2a3c0"></div></div>
+          </div>
+        </div>
+        <div style="height:1px;background:#1a232e"></div>
+        <!-- current action -->
+        <div style="background:#0e161f;border:1px solid #1f4451;border-radius:10px;padding:14px;display:flex;gap:12px;align-items:center">
+          <div style="width:44px;height:44px;border-radius:50%;background:conic-gradient(#4cc9e8 62%,#1a232e 0);display:flex;align-items:center;justify-content:center;flex:none">
+            <div style="width:34px;height:34px;border-radius:50%;background:#0e161f;display:flex;align-items:center;justify-content:center;font:600 9px 'JetBrains Mono',monospace;color:#4cc9e8">62%</div>
+          </div>
+          <div style="min-width:0">
+            <div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Algorithms course</div>
+            <div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:1px">ZB Institute · 4h 22m left</div>
+            <div style="font:600 10.5px 'IBM Plex Sans',sans-serif;color:#4cc9e8;margin-top:5px">Focus →</div>
+          </div>
+        </div>
+        <div style="flex:1"></div>
+        <div style="display:flex;gap:8px">
+          <div style="flex:1;height:30px;border:1px solid #22303e;border-radius:8px;display:flex;align-items:center;justify-content:center;font:500 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Save</div>
+          <div style="flex:1;height:30px;border:1px solid #22303e;border-radius:8px;display:flex;align-items:center;justify-content:center;font:500 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Soft reset</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div></div>
+
+<!-- ============ 1b AUGMENTATIONS ============ -->
+<div class="dv-opt" id="1b"><div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>Augmentations — purchasable first, owned collapsed, install queue with price snowball</div>
+<div class="dv-card" style="width:1340px">
+<div style="display:flex;min-height:760px">
+  <div style="flex:1;padding:24px 26px;min-width:0">
+    <!-- context strip -->
+    <div style="display:flex;align-items:center;gap:20px;margin-bottom:20px">
+      <div>
+        <div style="font:400 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:2px">Faction augmentations</div>
+        <div style="font:700 20px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Slum Snakes</div>
+      </div>
+      <div style="flex:1"></div>
+      <div style="display:flex;gap:24px;background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:10px 18px">
+        <div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">Reputation</div><div style="font:600 13px 'JetBrains Mono',monospace;color:#4cc9e8">53.089m</div></div>
+        <div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">Favor</div><div style="font:600 13px 'JetBrains Mono',monospace;color:#dbe7f0">339</div></div>
+        <div><div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a">Price multiplier</div><div style="font:600 13px 'JetBrains Mono',monospace;color:#59e0a5">× 1.00</div></div>
+      </div>
+    </div>
+    <!-- tabs -->
+    <div style="display:flex;gap:2px;border-bottom:1px solid #1a232e;margin-bottom:18px">
+      <div style="font:600 12.5px 'IBM Plex Sans',sans-serif;color:#4cc9e8;padding:9px 14px;border-bottom:2px solid #4cc9e8">Purchasable <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;background:#152430;border-radius:10px;padding:2px 7px;margin-left:4px">2</span></div>
+      <div style="font:500 12.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;padding:9px 14px">Locked <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;background:#131a22;border-radius:10px;padding:2px 7px;margin-left:4px">1</span></div>
+      <div style="font:500 12.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;padding:9px 14px">Owned <span style="font-family:'JetBrains Mono',monospace;font-size:10.5px;background:#131a22;border-radius:10px;padding:2px 7px;margin-left:4px">24</span></div>
+      <div style="flex:1"></div>
+      <div style="display:flex;align-items:center;gap:8px;font:400 11.5px 'IBM Plex Sans',sans-serif;color:#55677a;padding:9px 0">⌕ Filter augmentations</div>
+    </div>
+    <!-- purchasable cards -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:22px">
+      <div style="background:#0e141b;border:1px solid #2a4a3a;border-radius:12px;padding:16px 18px">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px">
+          <div style="font:600 14px 'IBM Plex Sans',sans-serif;color:#f0f6fb">QLink</div>
+          <span style="font:600 9px 'JetBrains Mono',monospace;color:#59e0a5;background:#10231b;border:1px solid #1c3a2c;border-radius:4px;padding:3px 7px;letter-spacing:.1em">READY</span>
+        </div>
+        <div style="font:400 11.5px/1.55 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:12px">+75% hacking speed · +100% hack chance · +300% hacking money</div>
+        <div style="display:flex;gap:14px;align-items:center">
+          <div style="display:flex;align-items:center;gap:5px;font:600 12px 'JetBrains Mono',monospace;color:#59e0a5">✓ <span style="color:#e6c069">$25.000t</span></div>
+          <div style="display:flex;align-items:center;gap:5px;font:600 12px 'JetBrains Mono',monospace;color:#59e0a5">✓ 1.875m rep</div>
+          <div style="flex:1"></div>
+          <div style="height:30px;padding:0 16px;border-radius:8px;background:#59e0a5;color:#06131a;font:600 12px 'IBM Plex Sans',sans-serif;display:flex;align-items:center">Queue</div>
+        </div>
+      </div>
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:12px;padding:16px 18px">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:8px">
+          <div style="font:600 14px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Graphene Bionic Arms</div>
+          <span style="font:600 9px 'JetBrains Mono',monospace;color:#ee7272;background:#231114;border:1px solid #4a2530;border-radius:4px;padding:3px 7px;letter-spacing:.1em">CAN'T AFFORD</span>
+        </div>
+        <div style="font:400 11.5px/1.55 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:12px">+85% strength · +85% dexterity</div>
+        <div style="display:flex;gap:14px;align-items:center">
+          <div style="display:flex;align-items:center;gap:5px;font:600 12px 'JetBrains Mono',monospace;color:#ee7272">✗ <span>$3.750t</span></div>
+          <div style="display:flex;align-items:center;gap:5px;font:600 12px 'JetBrains Mono',monospace;color:#59e0a5">✓ 500k rep</div>
+          <div style="flex:1"></div>
+          <div style="height:30px;padding:0 16px;border-radius:8px;border:1px solid #22303e;color:#55677a;font:600 12px 'IBM Plex Sans',sans-serif;display:flex;align-items:center">Queue</div>
+        </div>
+      </div>
+    </div>
+    <!-- locked -->
+    <div style="font:600 10.5px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.14em;margin-bottom:10px">LOCKED</div>
+    <div style="background:#0c1117;border:1px solid #1a232e;border-radius:12px;padding:16px 18px;margin-bottom:22px;opacity:.8">
+      <div style="display:flex;align-items:center;gap:14px">
+        <div style="font:500 13px 'JetBrains Mono',monospace;color:#55677a">🔒</div>
+        <div style="flex:1">
+          <div style="font:600 13px 'IBM Plex Sans',sans-serif;color:#9fb1c1">BrachiBlades</div>
+          <div style="font:400 11px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:1px">+15% strength & defense · +10% crime success</div>
+        </div>
+        <div style="width:280px">
+          <div style="display:flex;justify-content:space-between;font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a;margin-bottom:4px"><span>Unlocks at 62.5k rep</span><span style="font-family:'JetBrains Mono',monospace;color:#59e0a5">reached ✓</span></div>
+          <div style="height:4px;border-radius:2px;background:#1a232e;overflow:hidden"><div style="width:100%;height:100%;background:#2a4a3a"></div></div>
+        </div>
+      </div>
+    </div>
+    <!-- owned collapsed -->
+    <div style="font:600 10.5px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.14em;margin-bottom:10px">OWNED · 24</div>
+    <div style="background:#0c1117;border:1px solid #1a232e;border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;background:#131a22;border-radius:6px;padding:4px 9px">The Red Pill</span>
+      <span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;background:#131a22;border-radius:6px;padding:4px 9px">Wired Reflexes</span>
+      <span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;background:#131a22;border-radius:6px;padding:4px 9px">NutriGen Implant</span>
+      <span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;background:#131a22;border-radius:6px;padding:4px 9px">BitWire</span>
+      <span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;background:#131a22;border-radius:6px;padding:4px 9px">Synaptic Enhancement</span>
+      <span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;background:#131a22;border-radius:6px;padding:4px 9px">Speech Enhancement</span>
+      <span style="font:500 10.5px 'IBM Plex Sans',sans-serif;color:#4cc9e8;padding:4px 6px">+ 18 more</span>
+    </div>
+  </div>
+  <!-- queue sidebar -->
+  <div style="width:312px;flex:none;border-left:1px solid #1a232e;background:#0c1118;padding:22px 20px;display:flex;flex-direction:column">
+    <div style="font:600 13px 'IBM Plex Sans',sans-serif;color:#f0f6fb;margin-bottom:4px">Install queue</div>
+    <div style="font:400 11px/1.5 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:16px">Each queued augment raises the price of the next. Installing resets the multiplier — and the run.</div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:12px 14px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Wired Reflexes II</div><div style="font:500 10px 'JetBrains Mono',monospace;color:#55677a">× 1.00</div></div>
+        <div style="font:600 12px 'JetBrains Mono',monospace;color:#e6c069;margin-top:4px">$1.200t</div>
+      </div>
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:12px 14px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Nanofiber Weave</div><div style="font:500 10px 'JetBrains Mono',monospace;color:#e6c069">× 1.90</div></div>
+        <div style="font:600 12px 'JetBrains Mono',monospace;color:#e6c069;margin-top:4px">$2.755t <span style="font-weight:400;font-size:10px;color:#8a7a4d;text-decoration:line-through">$1.450t</span></div>
+      </div>
+      <div style="background:#0e141b;border:1px solid #22303e;border-radius:10px;padding:12px 14px">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div style="font:600 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">QLink</div><div style="font:500 10px 'JetBrains Mono',monospace;color:#ee7272">× 3.61</div></div>
+        <div style="font:600 12px 'JetBrains Mono',monospace;color:#e6c069;margin-top:4px">$90.25t <span style="font-weight:400;font-size:10px;color:#8a7a4d;text-decoration:line-through">$25.00t</span></div>
+      </div>
+    </div>
+    <div style="height:1px;background:#1a232e;margin:16px 0"></div>
+    <div style="display:flex;justify-content:space-between;font:500 12px 'IBM Plex Sans',sans-serif;color:#7d8fa1"><span>Total</span><span style="font-family:'JetBrains Mono',monospace;font-weight:700;color:#e6c069">$94.21t</span></div>
+    <div style="display:flex;justify-content:space-between;font:400 11px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:4px"><span>After purchase</span><span style="font-family:'JetBrains Mono',monospace;color:#ee7272">−$89.86t short</span></div>
+    <div style="flex:1"></div>
+    <div style="height:38px;border-radius:9px;background:#4cc9e8;color:#06131a;font:600 13px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center;margin-top:18px">Install 3 augmentations ▸ reset run</div>
+  </div>
+</div>
+</div></div>
+
+<!-- ============ 1c GANG ============ -->
+<div class="dv-opt" id="1c"><div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>Gang — data table with inline tasks, bulk actions, ascension signals</div>
+<div class="dv-card" style="width:1340px">
+<div style="padding:24px 26px;min-height:720px">
+  <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:18px">
+    <div style="font:700 20px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Slum Snakes</div>
+    <div style="font:400 12px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Gang management</div>
+    <div style="flex:1"></div>
+    <div style="display:flex;gap:2px;background:#0e141b;border:1px solid #22303e;border-radius:9px;padding:3px">
+      <div style="font:600 11.5px 'IBM Plex Sans',sans-serif;color:#06131a;background:#4cc9e8;border-radius:6px;padding:6px 14px">Members</div>
+      <div style="font:500 11.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;padding:6px 14px">Equipment</div>
+      <div style="font:500 11.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;padding:6px 14px">Territory</div>
+    </div>
+  </div>
+  <!-- aggregate strip -->
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;gap:12px;margin-bottom:18px">
+    <div style="background:#0e141b;border:1px solid #22303e;border-radius:11px;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-end">
+      <div><div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Income</div><div style="font:700 16px 'JetBrains Mono',monospace;color:#e6c069;margin-top:3px">$872.65m<span style="font-size:11px;color:#8a7a4d">/s</span></div></div>
+      <svg width="70" height="26" viewBox="0 0 70 26" style="display:block"><polyline points="0,22 10,20 20,21 30,15 40,16 50,9 60,10 70,4" fill="none" stroke="#e6c069" stroke-width="1.5"></polyline></svg>
+    </div>
+    <div style="background:#0e141b;border:1px solid #22303e;border-radius:11px;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-end">
+      <div><div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Respect</div><div style="font:700 16px 'JetBrains Mono',monospace;color:#dbe7f0;margin-top:3px">251.81m</div></div>
+      <div style="font:500 10.5px 'JetBrains Mono',monospace;color:#59e0a5">+65.36k/s</div>
+    </div>
+    <div style="background:#0e141b;border:1px solid #22303e;border-radius:11px;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-end">
+      <div><div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">Wanted level</div><div style="font:700 16px 'JetBrains Mono',monospace;color:#59e0a5;margin-top:3px">1.00</div></div>
+      <div style="font:500 10.5px 'JetBrains Mono',monospace;color:#59e0a5">▾ falling · 0% penalty</div>
+    </div>
+    <div style="background:#0e141b;border:1px solid #22303e;border-radius:11px;padding:14px 16px">
+      <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:7px"><span>Territory</span><span style="font-family:'JetBrains Mono',monospace;color:#dbe7f0">47.2%</span></div>
+      <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px">
+        <div style="width:47.2%;background:#9d8cff"></div>
+        <div style="width:21%;background:#2c3947"></div>
+        <div style="width:14%;background:#232e3b"></div>
+        <div style="width:10%;background:#1c2530"></div>
+        <div style="flex:1;background:#161e28"></div>
+      </div>
+      <div style="display:flex;gap:12px;font:400 9.5px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:6px"><span style="color:#9d8cff">■ Slum Snakes</span><span>■ Tetrads</span><span>■ The Syndicate</span><span>■ others</span></div>
+    </div>
+  </div>
+  <!-- bulk toolbar -->
+  <div style="display:flex;align-items:center;gap:10px;background:#152430;border:1px solid #1f4451;border-radius:10px;padding:9px 14px;margin-bottom:12px">
+    <div style="font:500 11.5px 'IBM Plex Sans',sans-serif;color:#4cc9e8">3 selected</div>
+    <div style="width:1px;height:16px;background:#1f4451"></div>
+    <div style="font:500 11.5px 'IBM Plex Sans',sans-serif;color:#dbe7f0;border:1px solid #2a4152;border-radius:7px;padding:5px 12px">Assign task ▾</div>
+    <div style="font:500 11.5px 'IBM Plex Sans',sans-serif;color:#dbe7f0;border:1px solid #2a4152;border-radius:7px;padding:5px 12px">Ascend all ready</div>
+    <div style="flex:1"></div>
+    <div style="display:flex;align-items:center;gap:7px;font:400 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1"><div style="width:26px;height:15px;border-radius:8px;background:#164a3a;position:relative"><div style="position:absolute;right:2px;top:2px;width:11px;height:11px;border-radius:6px;background:#59e0a5"></div></div>Ascendable only</div>
+    <div style="font:400 11px 'IBM Plex Sans',sans-serif;color:#55677a">⌕ Filter members</div>
+  </div>
+  <!-- table -->
+  <div style="border:1px solid #1a232e;border-radius:11px;overflow:hidden">
+    <div style="display:grid;grid-template-columns:36px 150px 200px repeat(5,74px) 110px 96px 96px;align-items:center;background:#0c1117;border-bottom:1px solid #1a232e;padding:9px 14px;font:600 9.5px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.1em">
+      <div></div><div>MEMBER</div><div>TASK</div><div style="text-align:right">HACK</div><div style="text-align:right">STR</div><div style="text-align:right">DEF</div><div style="text-align:right">DEX</div><div style="text-align:right">AGI</div><div style="text-align:right">MONEY/S</div><div style="text-align:right">RESPECT/S</div><div style="text-align:right">ASCEND</div>
+    </div>
+    <!-- row 1 selected -->
+    <div style="display:grid;grid-template-columns:36px 150px 200px repeat(5,74px) 110px 96px 96px;align-items:center;padding:11px 14px;border-bottom:1px solid #131a22;background:#0e1620">
+      <div><div style="width:15px;height:15px;border-radius:4px;background:#4cc9e8;display:flex;align-items:center;justify-content:center;color:#06131a;font:700 10px sans-serif">✓</div></div>
+      <div style="font:600 12.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Anansi</div>
+      <div><span style="font:500 11px 'IBM Plex Sans',sans-serif;color:#dbe7f0;background:#131a22;border:1px solid #22303e;border-radius:7px;padding:5px 10px">Human Trafficking ▾</span></div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">32.6k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">129.8k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">60.7k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">39.0k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">8.1k</div>
+      <div style="text-align:right;font:600 11.5px 'JetBrains Mono',monospace;color:#e6c069">$146.2m</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">10.95k</div>
+      <div style="text-align:right"><span style="font:600 10.5px 'JetBrains Mono',monospace;color:#06131a;background:#59e0a5;border-radius:6px;padding:4px 8px">× 1.42 ▲</span></div>
+    </div>
+    <!-- expanded detail -->
+    <div style="padding:14px 14px 16px 50px;border-bottom:1px solid #131a22;background:#0c121a;display:flex;gap:36px">
+      <div style="display:grid;grid-template-columns:repeat(3,190px);gap:10px 24px">
+        <div><div style="display:flex;justify-content:space-between;font:400 10px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:3px"><span>Hacking exp</span><span style="font-family:'JetBrains Mono',monospace">1.36m</span></div><div style="height:3px;background:#1a232e;border-radius:2px"><div style="width:38%;height:100%;background:#4cc9e8;border-radius:2px"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font:400 10px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:3px"><span>Strength exp</span><span style="font-family:'JetBrains Mono',monospace">1.15m</span></div><div style="height:3px;background:#1a232e;border-radius:2px"><div style="width:72%;height:100%;background:#5c7186;border-radius:2px"></div></div></div>
+        <div><div style="display:flex;justify-content:space-between;font:400 10px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:3px"><span>Charisma exp</span><span style="font-family:'JetBrains Mono',monospace">1.18m</span></div><div style="height:3px;background:#1a232e;border-radius:2px"><div style="width:51%;height:100%;background:#f2a3c0;border-radius:2px"></div></div></div>
+      </div>
+      <div>
+        <div style="font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a;margin-bottom:6px">Equipment · 6</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#9fb1c1;background:#131a22;border-radius:5px;padding:3px 8px">Baseball Bat</span>
+          <span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#9fb1c1;background:#131a22;border-radius:5px;padding:3px 8px">Katana</span>
+          <span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#9fb1c1;background:#131a22;border-radius:5px;padding:3px 8px">Glock 18C</span>
+          <span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#4cc9e8;padding:3px 4px">+ 3</span>
+        </div>
+      </div>
+      <div style="flex:1"></div>
+      <div style="display:flex;gap:8px;align-items:flex-start">
+        <div style="font:600 11px 'IBM Plex Sans',sans-serif;color:#06131a;background:#59e0a5;border-radius:7px;padding:7px 14px">Ascend · × 1.42</div>
+        <div style="font:500 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:7px;padding:7px 14px">Buy equipment</div>
+      </div>
+    </div>
+    <!-- rows 2-5 -->
+    <div style="display:grid;grid-template-columns:36px 150px 200px repeat(5,74px) 110px 96px 96px;align-items:center;padding:11px 14px;border-bottom:1px solid #131a22">
+      <div><div style="width:15px;height:15px;border-radius:4px;background:#4cc9e8;display:flex;align-items:center;justify-content:center;color:#06131a;font:700 10px sans-serif">✓</div></div>
+      <div style="font:600 12.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Boa</div>
+      <div><span style="font:500 11px 'IBM Plex Sans',sans-serif;color:#dbe7f0;background:#131a22;border:1px solid #22303e;border-radius:7px;padding:5px 10px">Human Trafficking ▾</span></div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">32.9k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">127.2k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">60.6k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">39.4k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">8.1k</div>
+      <div style="text-align:right;font:600 11.5px 'JetBrains Mono',monospace;color:#e6c069">$146.8m</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">11.00k</div>
+      <div style="text-align:right"><span style="font:600 10.5px 'JetBrains Mono',monospace;color:#06131a;background:#59e0a5;border-radius:6px;padding:4px 8px">× 1.39 ▲</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:36px 150px 200px repeat(5,74px) 110px 96px 96px;align-items:center;padding:11px 14px;border-bottom:1px solid #131a22">
+      <div><div style="width:15px;height:15px;border-radius:4px;background:#4cc9e8;display:flex;align-items:center;justify-content:center;color:#06131a;font:700 10px sans-serif">✓</div></div>
+      <div style="font:600 12.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Cobra</div>
+      <div><span style="font:500 11px 'IBM Plex Sans',sans-serif;color:#dbe7f0;background:#131a22;border:1px solid #22303e;border-radius:7px;padding:5px 10px">Human Trafficking ▾</span></div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">32.9k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">131.2k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">61.2k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">39.4k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">8.2k</div>
+      <div style="text-align:right;font:600 11.5px 'JetBrains Mono',monospace;color:#e6c069">$147.1m</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">11.02k</div>
+      <div style="text-align:right"><span style="font:600 10.5px 'JetBrains Mono',monospace;color:#06131a;background:#59e0a5;border-radius:6px;padding:4px 8px">× 1.41 ▲</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:36px 150px 200px repeat(5,74px) 110px 96px 96px;align-items:center;padding:11px 14px;border-bottom:1px solid #131a22">
+      <div><div style="width:15px;height:15px;border-radius:4px;border:1px solid #2c3947"></div></div>
+      <div style="font:600 12.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Diamondback</div>
+      <div><span style="font:500 11px 'IBM Plex Sans',sans-serif;color:#dbe7f0;background:#131a22;border:1px solid #22303e;border-radius:7px;padding:5px 10px">Vigilante Justice ▾</span></div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">33.2k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">127.8k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">60.9k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">37.5k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">6.2k</div>
+      <div style="text-align:right;font:600 11.5px 'JetBrains Mono',monospace;color:#8a7a4d">$0</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">—</div>
+      <div style="text-align:right"><span style="font:500 10.5px 'JetBrains Mono',monospace;color:#55677a;border:1px solid #22303e;border-radius:6px;padding:4px 8px">× 1.08</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:36px 150px 200px repeat(5,74px) 110px 96px 96px;align-items:center;padding:11px 14px">
+      <div><div style="width:15px;height:15px;border-radius:4px;border:1px solid #2c3947"></div></div>
+      <div style="font:600 12.5px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Ekans</div>
+      <div><span style="font:500 11px 'IBM Plex Sans',sans-serif;color:#dbe7f0;background:#131a22;border:1px solid #22303e;border-radius:7px;padding:5px 10px">Train Combat ▾</span></div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">12.4k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">88.1k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">41.7k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">22.9k</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">5.4k</div>
+      <div style="text-align:right;font:600 11.5px 'JetBrains Mono',monospace;color:#8a7a4d">$0</div>
+      <div style="text-align:right;font:500 11.5px 'JetBrains Mono',monospace;color:#9fb1c1">—</div>
+      <div style="text-align:right"><span style="font:500 10.5px 'JetBrains Mono',monospace;color:#55677a;border:1px solid #22303e;border-radius:6px;padding:4px 8px">× 1.02</span></div>
+    </div>
+  </div>
+  <div style="margin-top:12px;font:400 11.5px 'IBM Plex Sans',sans-serif;color:#55677a;text-align:center">7 more members · <span style="color:#4cc9e8">show all</span></div>
+</div>
+</div></div>
+
+<!-- ============ 1d TERMINAL ============ -->
+<div class="dv-opt" id="1d"><div class="dv-olabel"><a class="dv-oid" href="#1d">1d</a>Terminal, reimagined — network tree, command blocks, live target panel</div>
+<div class="dv-card" style="width:1340px">
+<div style="display:flex;min-height:740px;background:#080b0f">
+  <!-- network tree -->
+  <div style="width:220px;flex:none;border-right:1px solid #1a232e;background:#0a0e13;padding:16px 12px;font-family:'JetBrains Mono',monospace">
+    <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.16em;padding:0 6px;margin-bottom:12px">NETWORK</div>
+    <div style="display:flex;flex-direction:column;gap:2px;font-size:11.5px">
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 8px;border-radius:6px;color:#9fb1c1"><span style="color:#59e0a5">●</span>home</div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 8px 5px 20px;border-radius:6px;color:#9fb1c1"><span style="color:#59e0a5">●</span>n00dles</div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 8px 5px 20px;border-radius:6px;color:#9fb1c1"><span style="color:#59e0a5">●</span>foodnstuff</div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 8px 5px 32px;border-radius:6px;color:#9fb1c1"><span style="color:#59e0a5">●</span>zer0 <span style="color:#9d8cff;font-size:10px">◆</span></div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 8px 5px 44px;border-radius:6px;background:#152430;color:#4cc9e8;box-shadow:inset 2px 0 0 #4cc9e8">▸ run4theh111z</div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 8px 5px 44px;border-radius:6px;color:#55677a"><span>○</span>omega-net</div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 8px 5px 32px;border-radius:6px;color:#55677a"><span>○</span>silver-helix</div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 8px 5px 20px;border-radius:6px;color:#9fb1c1"><span style="color:#59e0a5">●</span>joesguns</div>
+      <div style="display:flex;align-items:center;gap:7px;padding:5px 8px 5px 32px;border-radius:6px;color:#55677a"><span>○</span>CSEC <span style="color:#e6c069;font-size:10px">⚑</span></div>
+    </div>
+    <div style="margin-top:16px;padding:10px 8px;border-top:1px solid #1a232e;display:flex;gap:14px;font-size:9.5px;color:#55677a">
+      <span><span style="color:#59e0a5">●</span> root</span><span>○ locked</span><span><span style="color:#9d8cff">◆</span> backdoor</span>
+    </div>
+  </div>
+  <!-- terminal center -->
+  <div style="flex:1;display:flex;flex-direction:column;min-width:0">
+    <!-- breadcrumb -->
+    <div style="height:44px;border-bottom:1px solid #1a232e;display:flex;align-items:center;gap:8px;padding:0 18px;font:500 11.5px 'JetBrains Mono',monospace">
+      <span style="color:#55677a">home</span><span style="color:#3d4d5e">›</span><span style="color:#55677a">foodnstuff</span><span style="color:#3d4d5e">›</span><span style="color:#55677a">zer0</span><span style="color:#3d4d5e">›</span><span style="color:#4cc9e8;background:#152430;border-radius:5px;padding:3px 8px">root@run4theh111z</span>
+      <div style="flex:1"></div>
+      <span style="color:#55677a;font-size:10.5px">session 02:41:07</span>
+    </div>
+    <div style="flex:1;padding:16px 18px;display:flex;flex-direction:column;gap:10px;font-family:'JetBrains Mono',monospace;overflow:hidden">
+      <!-- command block: analyze -->
+      <div style="background:#0c1117;border:1px solid #1a232e;border-radius:10px;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #131a22;font-size:11.5px">
+          <span style="color:#59e0a5">❯</span><span style="color:#dbe7f0">analyze</span>
+          <div style="flex:1"></div><span style="color:#3d4d5e;font-size:10px">14:02:11</span><span style="color:#3d4d5e;font-size:11px">⌄</span>
+        </div>
+        <div style="padding:10px 14px;display:grid;grid-template-columns:1fr 1fr;gap:6px 28px;font-size:11px">
+          <div style="display:flex;justify-content:space-between"><span style="color:#55677a">Organization</span><span style="color:#9fb1c1">The Runners</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#55677a">Root access</span><span style="color:#59e0a5">YES</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#55677a">RAM</span><span style="color:#9fb1c1">512.00 GB</span></div>
+          <div style="display:flex;justify-content:space-between"><span style="color:#55677a">Backdoor</span><span style="color:#ee7272">NO</span></div>
+        </div>
+      </div>
+      <!-- command block: ls -->
+      <div style="background:#0c1117;border:1px solid #1a232e;border-radius:10px;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #131a22;font-size:11.5px">
+          <span style="color:#59e0a5">❯</span><span style="color:#dbe7f0">ls</span>
+          <div style="flex:1"></div><span style="color:#3d4d5e;font-size:10px">14:02:36</span>
+        </div>
+        <div style="padding:10px 14px;display:flex;gap:8px;flex-wrap:wrap">
+          <span style="font-size:11px;color:#4cc9e8;background:#10202b;border:1px solid #1f4451;border-radius:6px;padding:4px 10px">early-hack.js</span>
+          <span style="font-size:11px;color:#4cc9e8;background:#10202b;border:1px solid #1f4451;border-radius:6px;padding:4px 10px">worm-v2.js</span>
+          <span style="font-size:11px;color:#e6c069;background:#20190e;border:1px solid #453a1e;border-radius:6px;padding:4px 10px">contract-482912.cct</span>
+          <span style="font-size:11px;color:#9fb1c1;background:#131a22;border-radius:6px;padding:4px 10px">notes.txt</span>
+        </div>
+      </div>
+      <!-- command block: hack running -->
+      <div style="background:#0c1117;border:1px solid #1f4451;border-radius:10px;overflow:hidden">
+        <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #131a22;font-size:11.5px">
+          <span style="color:#59e0a5">❯</span><span style="color:#dbe7f0">hack</span>
+          <div style="flex:1"></div>
+          <span style="font-size:9.5px;color:#4cc9e8;background:#10202b;border-radius:4px;padding:2px 7px;letter-spacing:.1em">RUNNING</span>
+          <span style="color:#3d4d5e;font-size:10px">14:03:02</span>
+        </div>
+        <div style="padding:12px 14px">
+          <div style="display:flex;justify-content:space-between;font-size:10.5px;margin-bottom:6px"><span style="color:#7d8fa1">Attempting hack… ETA 24s</span><span style="color:#4cc9e8">68%</span></div>
+          <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:68%;height:100%;background:linear-gradient(90deg,#4cc9e8,#59e0a5)"></div></div>
+          <div style="font-size:10.5px;color:#55677a;margin-top:8px">Expected yield <span style="color:#e6c069">≈ $312.4m</span> · success chance <span style="color:#59e0a5">87%</span></div>
+        </div>
+      </div>
+      <div style="flex:1"></div>
+      <!-- autocomplete popover -->
+      <div style="width:290px;background:#101823;border:1px solid #22303e;border-radius:10px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.5);margin-left:24px">
+        <div style="display:flex;justify-content:space-between;padding:7px 10px;border-radius:6px;background:#152430;font-size:11.5px"><span style="color:#4cc9e8">connect</span><span style="color:#55677a;font-size:10px">go to server</span></div>
+        <div style="display:flex;justify-content:space-between;padding:7px 10px;font-size:11.5px"><span style="color:#9fb1c1">check</span><span style="color:#55677a;font-size:10px">script logs</span></div>
+        <div style="display:flex;justify-content:space-between;padding:7px 10px;font-size:11.5px"><span style="color:#9fb1c1">clear</span><span style="color:#55677a;font-size:10px">clear terminal</span></div>
+      </div>
+      <!-- input -->
+      <div style="border:1px solid #2a4152;border-radius:10px;background:#0d141c;padding:11px 14px;display:flex;align-items:center;gap:9px;font-size:12.5px">
+        <span style="color:#59e0a5">root@run4theh111z</span><span style="color:#3d4d5e">$</span>
+        <span style="color:#f0f6fb">c<span style="color:#3d4d5e">onnect zer0</span></span>
+        <span style="width:8px;height:15px;background:#4cc9e8;display:inline-block"></span>
+      </div>
+      <div style="display:flex;gap:16px;font:400 10px 'IBM Plex Sans',sans-serif;color:#3d4d5e;padding:0 4px">
+        <span>↹ complete</span><span>↑↓ history</span><span>⌘K palette</span><span>⌘L clear</span>
+      </div>
+    </div>
+  </div>
+  <!-- target panel -->
+  <div style="width:280px;flex:none;border-left:1px solid #1a232e;background:#0a0e13;padding:18px 16px;display:flex;flex-direction:column;gap:14px">
+    <div>
+      <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.16em;margin-bottom:8px">CONNECTED TO</div>
+      <div style="font:700 15px 'JetBrains Mono',monospace;color:#4cc9e8">run4theh111z</div>
+      <div style="font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-top:2px">The Runners · required hack 505</div>
+    </div>
+    <div style="background:#0c1117;border:1px solid #1a232e;border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+      <div>
+        <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#7d8fa1">Money</span><span style="font-family:'JetBrains Mono',monospace;color:#e6c069">$2.81b / $4.02b</span></div>
+        <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:70%;height:100%;background:#e6c069"></div></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#7d8fa1">Security</span><span style="font-family:'JetBrains Mono',monospace;color:#ee7272">12.4 <span style="color:#55677a">/ min 5.0</span></span></div>
+        <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:55%;height:100%;background:#ee7272"></div></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font:400 10.5px 'IBM Plex Sans',sans-serif;margin-bottom:4px"><span style="color:#7d8fa1">RAM in use</span><span style="font-family:'JetBrains Mono',monospace;color:#9fb1c1">301 / 512 GB</span></div>
+        <div style="height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:59%;height:100%;background:#5c7186"></div></div>
+      </div>
+    </div>
+    <div style="background:#0c1117;border:1px solid #1a232e;border-radius:10px;padding:12px 14px">
+      <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#55677a;letter-spacing:.16em;margin-bottom:9px">PORTS · 4/5 OPEN</div>
+      <div style="display:flex;flex-direction:column;gap:5px;font:500 11px 'JetBrains Mono',monospace">
+        <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">SSH</span><span style="color:#59e0a5">✓ BruteSSH</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">FTP</span><span style="color:#59e0a5">✓ FTPCrack</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">SMTP</span><span style="color:#59e0a5">✓ relaySMTP</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">HTTP</span><span style="color:#59e0a5">✓ HTTPWorm</span></div>
+        <div style="display:flex;justify-content:space-between"><span style="color:#9fb1c1">SQL</span><span style="color:#ee7272">✗ need SQLInject</span></div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div style="height:34px;border-radius:8px;background:#4cc9e8;color:#06131a;font:600 11.5px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center">hack</div>
+      <div style="height:34px;border-radius:8px;border:1px solid #22303e;color:#9fb1c1;font:600 11.5px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center">weaken</div>
+      <div style="height:34px;border-radius:8px;border:1px solid #22303e;color:#9fb1c1;font:600 11.5px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center">grow</div>
+      <div style="height:34px;border-radius:8px;border:1px solid #22303e;color:#9fb1c1;font:600 11.5px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center">backdoor</div>
+    </div>
+    <div style="font:400 10px/1.5 'IBM Plex Sans',sans-serif;color:#55677a">Quick actions run the classic terminal commands — everything stays scriptable.</div>
+  </div>
+</div>
+</div></div>
+
+<!-- ============ 1e CITY ============ -->
+<div class="dv-opt" id="1e"><div class="dv-olabel"><a class="dv-oid" href="#1e">1e</a>City — node map with real hover targets, categories, location index</div>
+<div class="dv-card" style="width:1340px">
+<div style="display:flex;min-height:700px">
+  <div style="flex:1;position:relative;background:radial-gradient(ellipse at 55% 40%,#0d141c 0%,#080b0f 70%);overflow:hidden">
+    <!-- grid -->
+    <div style="position:absolute;inset:0;background-image:linear-gradient(rgba(76,201,232,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(76,201,232,.04) 1px,transparent 1px);background-size:48px 48px"></div>
+    <!-- city switcher -->
+    <div style="position:absolute;top:18px;left:20px;display:flex;gap:6px;z-index:3">
+      <div style="font:500 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:20px;padding:5px 13px;background:rgba(10,14,19,.8)">Aevum</div>
+      <div style="font:500 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:20px;padding:5px 13px;background:rgba(10,14,19,.8)">Sector-12</div>
+      <div style="font:600 11px 'IBM Plex Sans',sans-serif;color:#06131a;background:#4cc9e8;border-radius:20px;padding:5px 13px">Volhaven</div>
+      <div style="font:500 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:20px;padding:5px 13px;background:rgba(10,14,19,.8)">New Tokyo</div>
+      <div style="font:500 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:20px;padding:5px 13px;background:rgba(10,14,19,.8)">Ishima</div>
+      <div style="font:500 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:20px;padding:5px 13px;background:rgba(10,14,19,.8)">Chongqing</div>
+    </div>
+    <!-- streets -->
+    <svg width="1020" height="700" viewBox="0 0 1020 700" style="position:absolute;inset:0">
+      <line x1="150" y1="180" x2="880" y2="180" stroke="rgba(76,201,232,.13)" stroke-width="2"></line>
+      <line x1="150" y1="420" x2="880" y2="420" stroke="rgba(76,201,232,.13)" stroke-width="2"></line>
+      <line x1="330" y1="80" x2="330" y2="620" stroke="rgba(76,201,232,.13)" stroke-width="2"></line>
+      <line x1="620" y1="80" x2="620" y2="620" stroke="rgba(76,201,232,.13)" stroke-width="2"></line>
+      <line x1="330" y1="420" x2="620" y2="180" stroke="rgba(76,201,232,.08)" stroke-width="2"></line>
+      <line x1="620" y1="420" x2="880" y2="560" stroke="rgba(76,201,232,.08)" stroke-width="2"></line>
+    </svg>
+    <!-- nodes -->
+    <div style="position:absolute;left:318px;top:168px;width:24px;height:24px;border-radius:50%;background:#0d141c;border:2px solid #4cc9e8;box-shadow:0 0 18px rgba(76,201,232,.45)"></div>
+    <div style="position:absolute;left:296px;top:196px;font:500 10.5px 'JetBrains Mono',monospace;color:#4cc9e8">ZB Institute</div>
+    <div style="position:absolute;left:608px;top:168px;width:24px;height:24px;border-radius:50%;background:#0d141c;border:2px solid #59e0a5;box-shadow:0 0 18px rgba(89,224,165,.4)"></div>
+    <div style="position:absolute;left:576px;top:196px;font:500 10.5px 'JetBrains Mono',monospace;color:#59e0a5">Millenium Gym</div>
+    <div style="position:absolute;left:608px;top:408px;width:24px;height:24px;border-radius:50%;background:#0d141c;border:2px solid #e6c069;box-shadow:0 0 18px rgba(230,192,105,.4)"></div>
+    <div style="position:absolute;left:562px;top:436px;font:500 10.5px 'JetBrains Mono',monospace;color:#e6c069">OmniTek Incorporated</div>
+    <div style="position:absolute;left:318px;top:408px;width:24px;height:24px;border-radius:50%;background:#0d141c;border:2px solid #e6c069;box-shadow:0 0 18px rgba(230,192,105,.4)"></div>
+    <div style="position:absolute;left:296px;top:436px;font:500 10.5px 'JetBrains Mono',monospace;color:#e6c069">NWO</div>
+    <div style="position:absolute;left:466px;top:288px;width:24px;height:24px;border-radius:50%;background:#0d141c;border:2px solid #9fb1c1;box-shadow:0 0 14px rgba(159,177,193,.3)"></div>
+    <div style="position:absolute;left:444px;top:316px;font:500 10.5px 'JetBrains Mono',monospace;color:#9fb1c1">Hospital</div>
+    <div style="position:absolute;left:846px;top:548px;width:24px;height:24px;border-radius:50%;background:#0d141c;border:2px solid #9d8cff;box-shadow:0 0 18px rgba(157,140,255,.4)"></div>
+    <div style="position:absolute;left:800px;top:576px;font:500 10.5px 'JetBrains Mono',monospace;color:#9d8cff">The Slums</div>
+    <div style="position:absolute;left:150px;top:548px;width:24px;height:24px;border-radius:50%;background:#0d141c;border:2px solid #9fb1c1;box-shadow:0 0 14px rgba(159,177,193,.3)"></div>
+    <div style="position:absolute;left:126px;top:576px;font:500 10.5px 'JetBrains Mono',monospace;color:#9fb1c1">Travel Agency</div>
+    <!-- hover tooltip -->
+    <div style="position:absolute;left:648px;top:120px;width:250px;background:#101823;border:1px solid #2a4152;border-radius:12px;padding:14px 16px;box-shadow:0 16px 40px rgba(0,0,0,.55);z-index:4">
+      <div style="font:600 13px 'IBM Plex Sans',sans-serif;color:#f0f6fb;margin-bottom:2px">Millenium Fitness Gym</div>
+      <div style="font:400 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:10px">Train combat stats · $2.4k / min</div>
+      <div style="display:flex;gap:6px;margin-bottom:12px">
+        <span style="font:500 9.5px 'JetBrains Mono',monospace;color:#59e0a5;background:#10231b;border-radius:4px;padding:3px 7px">STR</span>
+        <span style="font:500 9.5px 'JetBrains Mono',monospace;color:#59e0a5;background:#10231b;border-radius:4px;padding:3px 7px">DEF</span>
+        <span style="font:500 9.5px 'JetBrains Mono',monospace;color:#59e0a5;background:#10231b;border-radius:4px;padding:3px 7px">DEX</span>
+        <span style="font:500 9.5px 'JetBrains Mono',monospace;color:#59e0a5;background:#10231b;border-radius:4px;padding:3px 7px">AGI</span>
+      </div>
+      <div style="height:30px;border-radius:8px;background:#4cc9e8;color:#06131a;font:600 12px 'IBM Plex Sans',sans-serif;display:flex;align-items:center;justify-content:center">Enter</div>
+    </div>
+    <!-- legend -->
+    <div style="position:absolute;left:20px;bottom:18px;background:rgba(10,14,19,.85);border:1px solid #1a232e;border-radius:10px;padding:10px 14px;display:flex;gap:16px;font:400 10.5px 'IBM Plex Sans',sans-serif;color:#7d8fa1">
+      <span><span style="color:#4cc9e8">●</span> University</span>
+      <span><span style="color:#59e0a5">●</span> Gym</span>
+      <span><span style="color:#e6c069">●</span> Corporation</span>
+      <span><span style="color:#9d8cff">●</span> Crime</span>
+      <span><span style="color:#9fb1c1">●</span> Services</span>
+    </div>
+  </div>
+  <!-- location index -->
+  <div style="width:300px;flex:none;border-left:1px solid #1a232e;background:#0c1118;padding:20px 18px">
+    <div style="font:700 16px 'IBM Plex Sans',sans-serif;color:#f0f6fb;margin-bottom:2px">Volhaven</div>
+    <div style="font:400 11px 'IBM Plex Sans',sans-serif;color:#7d8fa1;margin-bottom:18px">14 locations · you are here</div>
+    <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#e6c069;letter-spacing:.16em;margin-bottom:8px">CORPORATIONS</div>
+    <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">OmniTek Incorporated <span style="font:400 10px 'JetBrains Mono',monospace;color:#4cc9e8">faction ⚑</span></div>
+      <div style="display:flex;justify-content:space-between;padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">NWO <span style="font:400 10px 'JetBrains Mono',monospace;color:#4cc9e8">faction ⚑</span></div>
+      <div style="padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Helios Labs</div>
+      <div style="padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">CompuTek</div>
+      <div style="padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">LexoCorp</div>
+    </div>
+    <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#4cc9e8;letter-spacing:.16em;margin-bottom:8px">TRAINING</div>
+    <div style="display:flex;flex-direction:column;gap:2px;margin-bottom:16px">
+      <div style="background:#152430;box-shadow:inset 2px 0 0 #59e0a5;display:flex;justify-content:space-between;padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Millenium Fitness Gym <span style="font:400 10px 'JetBrains Mono',monospace;color:#59e0a5">best gym ★</span></div>
+      <div style="padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">ZB Institute of Technology</div>
+    </div>
+    <div style="font:600 9.5px 'JetBrains Mono',monospace;color:#9d8cff;letter-spacing:.16em;margin-bottom:8px">OTHER</div>
+    <div style="display:flex;flex-direction:column;gap:2px">
+      <div style="padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">The Slums</div>
+      <div style="padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Hospital</div>
+      <div style="padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Travel Agency</div>
+      <div style="padding:6px 8px;border-radius:6px;font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">World Stock Exchange</div>
+    </div>
+  </div>
+</div>
+</div></div>
+
+<!-- ============ 1f ACTIVE SCRIPTS ============ -->
+<div class="dv-opt" id="1f"><div class="dv-olabel"><a class="dv-oid" href="#1f">1f</a>Active Scripts — process manager grouped by server, global RAM header</div>
+<div class="dv-card" style="width:1340px">
+<div style="padding:24px 26px;min-height:640px">
+  <div style="display:flex;align-items:baseline;gap:12px;margin-bottom:18px">
+    <div style="font:700 20px 'IBM Plex Sans',sans-serif;color:#f0f6fb">Active scripts</div>
+    <div style="font:400 12px 'IBM Plex Sans',sans-serif;color:#7d8fa1">38 processes on 6 servers</div>
+    <div style="flex:1"></div>
+    <div style="font:500 11.5px 'IBM Plex Sans',sans-serif;color:#ee7272;border:1px solid #4a2530;border-radius:8px;padding:6px 14px">Kill all scripts</div>
+  </div>
+  <!-- global ram -->
+  <div style="background:#0e141b;border:1px solid #22303e;border-radius:12px;padding:16px 18px;margin-bottom:18px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:9px">
+      <div style="font:500 12px 'IBM Plex Sans',sans-serif;color:#dbe7f0">Network RAM</div>
+      <div style="display:flex;gap:22px;font:500 11px 'JetBrains Mono',monospace">
+        <span style="color:#9fb1c1">1.21 / 2.11 TB used</span>
+        <span style="color:#e6c069">income $1.42b/s</span>
+        <span style="color:#4cc9e8">hack exp 3.1m/s</span>
+      </div>
+    </div>
+    <div style="display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px">
+      <div style="width:26%;background:#4cc9e8"></div>
+      <div style="width:19%;background:#3aa3c4"></div>
+      <div style="width:9%;background:#2b7f9e"></div>
+      <div style="width:4%;background:#226779"></div>
+      <div style="flex:1;background:#161e28"></div>
+    </div>
+    <div style="display:flex;gap:16px;font:400 10px 'IBM Plex Sans',sans-serif;color:#55677a;margin-top:7px">
+      <span><span style="color:#4cc9e8">■</span> home</span><span><span style="color:#3aa3c4">■</span> pserv-0…7</span><span><span style="color:#2b7f9e">■</span> rooted network</span><span><span style="color:#226779">■</span> hacknet</span><span>■ free</span>
+    </div>
+  </div>
+  <!-- server group: home -->
+  <div style="border:1px solid #1a232e;border-radius:12px;overflow:hidden;margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:12px;background:#0c1117;padding:11px 16px;border-bottom:1px solid #1a232e">
+      <span style="color:#55677a;font-size:11px">⌄</span>
+      <div style="font:600 12.5px 'JetBrains Mono',monospace;color:#4cc9e8">home</div>
+      <div style="width:180px;height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:88%;height:100%;background:#4cc9e8"></div></div>
+      <div style="font:400 10.5px 'JetBrains Mono',monospace;color:#7d8fa1">112.6 / 128 GB</div>
+      <div style="flex:1"></div>
+      <div style="font:400 10.5px 'JetBrains Mono',monospace;color:#7d8fa1">3 scripts</div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 200px 90px 90px 120px 110px 120px;align-items:center;padding:8px 16px;border-bottom:1px solid #10161d;font:600 9px 'JetBrains Mono',monospace;color:#3d4d5e;letter-spacing:.12em">
+      <div>SCRIPT</div><div>ARGS</div><div style="text-align:right">THREADS</div><div style="text-align:right">RAM</div><div style="text-align:right">INCOME/S</div><div style="text-align:right">EXP/S</div><div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 200px 90px 90px 120px 110px 120px;align-items:center;padding:10px 16px;border-bottom:1px solid #10161d">
+      <div style="font:500 12px 'JetBrains Mono',monospace;color:#dbe7f0">batcher.js</div>
+      <div style="font:400 11px 'JetBrains Mono',monospace;color:#55677a">--target phantasy</div>
+      <div style="text-align:right;font:500 11px 'JetBrains Mono',monospace;color:#9fb1c1">2,048</div>
+      <div style="text-align:right;font:500 11px 'JetBrains Mono',monospace;color:#9fb1c1">89.4 GB</div>
+      <div style="text-align:right;font:600 11px 'JetBrains Mono',monospace;color:#e6c069">$1.12b</div>
+      <div style="text-align:right;font:500 11px 'JetBrains Mono',monospace;color:#4cc9e8">2.4m</div>
+      <div style="display:flex;gap:6px;justify-content:flex-end"><span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:6px;padding:3px 9px">logs</span><span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#ee7272;border:1px solid #4a2530;border-radius:6px;padding:3px 9px">kill</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 200px 90px 90px 120px 110px 120px;align-items:center;padding:10px 16px;border-bottom:1px solid #10161d">
+      <div style="font:500 12px 'JetBrains Mono',monospace;color:#dbe7f0">gang-manager.js</div>
+      <div style="font:400 11px 'JetBrains Mono',monospace;color:#55677a">—</div>
+      <div style="text-align:right;font:500 11px 'JetBrains Mono',monospace;color:#9fb1c1">1</div>
+      <div style="text-align:right;font:500 11px 'JetBrains Mono',monospace;color:#9fb1c1">17.2 GB</div>
+      <div style="text-align:right;font:600 11px 'JetBrains Mono',monospace;color:#e6c069">$872.7m</div>
+      <div style="text-align:right;font:500 11px 'JetBrains Mono',monospace;color:#55677a">—</div>
+      <div style="display:flex;gap:6px;justify-content:flex-end"><span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:6px;padding:3px 9px">logs</span><span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#ee7272;border:1px solid #4a2530;border-radius:6px;padding:3px 9px">kill</span></div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 200px 90px 90px 120px 110px 120px;align-items:center;padding:10px 16px">
+      <div style="font:500 12px 'JetBrains Mono',monospace;color:#dbe7f0">stock-trader.js</div>
+      <div style="font:400 11px 'JetBrains Mono',monospace;color:#55677a">--mode 4s</div>
+      <div style="text-align:right;font:500 11px 'JetBrains Mono',monospace;color:#9fb1c1">1</div>
+      <div style="text-align:right;font:500 11px 'JetBrains Mono',monospace;color:#9fb1c1">6.0 GB</div>
+      <div style="text-align:right;font:600 11px 'JetBrains Mono',monospace;color:#e6c069">$214.9m</div>
+      <div style="text-align:right;font:500 11px 'JetBrains Mono',monospace;color:#55677a">—</div>
+      <div style="display:flex;gap:6px;justify-content:flex-end"><span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#7d8fa1;border:1px solid #22303e;border-radius:6px;padding:3px 9px">logs</span><span style="font:500 10px 'IBM Plex Sans',sans-serif;color:#ee7272;border:1px solid #4a2530;border-radius:6px;padding:3px 9px">kill</span></div>
+    </div>
+  </div>
+  <!-- server group: pserv collapsed -->
+  <div style="border:1px solid #1a232e;border-radius:12px;overflow:hidden;margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:12px;background:#0c1117;padding:11px 16px">
+      <span style="color:#55677a;font-size:11px">›</span>
+      <div style="font:600 12.5px 'JetBrains Mono',monospace;color:#9fb1c1">pserv-0 … pserv-7</div>
+      <div style="width:180px;height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:96%;height:100%;background:#3aa3c4"></div></div>
+      <div style="font:400 10.5px 'JetBrains Mono',monospace;color:#7d8fa1">984 / 1,024 GB</div>
+      <div style="flex:1"></div>
+      <div style="font:400 10.5px 'JetBrains Mono',monospace;color:#7d8fa1">32 scripts · <span style="color:#e6c069">$188.4m/s</span></div>
+    </div>
+  </div>
+  <div style="border:1px solid #1a232e;border-radius:12px;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:12px;background:#0c1117;padding:11px 16px">
+      <span style="color:#55677a;font-size:11px">›</span>
+      <div style="font:600 12.5px 'JetBrains Mono',monospace;color:#9fb1c1">rooted network · 14 servers</div>
+      <div style="width:180px;height:5px;border-radius:3px;background:#1a232e;overflow:hidden"><div style="width:41%;height:100%;background:#2b7f9e"></div></div>
+      <div style="font:400 10.5px 'JetBrains Mono',monospace;color:#7d8fa1">388 / 946 GB</div>
+      <div style="flex:1"></div>
+      <div style="font:400 10.5px 'JetBrains Mono',monospace;color:#7d8fa1">3 scripts · <span style="color:#e6c069">$41.2m/s</span></div>
+    </div>
+  </div>
+</div>
+</div></div>
+
+</div>
+<p class="dv-next">Try next: "riff on <a class="dv-oid" href="#1d">1d</a> with a full network-graph view" · "show the ⌘K palette open over <a class="dv-oid" href="#1a">1a</a>" · "try a lighter or greener theme on <a class="dv-oid" href="#1a">1a</a>"</p>
+</section>
+
+</x-dc>
+</body>
+</html>

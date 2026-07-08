@@ -18,7 +18,7 @@ import { listAllPages, navigateTo, PageEntry } from "ui/lib/nav";
  * ns.atExit. It survives game reloads (running scripts restart from the
  * save).
  *
- * Keys: Ctrl+K / ⌘K open · Esc close · ↑↓ select · Enter navigate.
+ * Keys: Ctrl+K / ⌘K open · Esc close · ↑↓ select · Enter navigate. 
  */
 
 const PALETTE_ID = "afaust-ui-palette";
