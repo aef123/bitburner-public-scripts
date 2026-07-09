@@ -65,8 +65,9 @@ registered before anything is created. The panel container carries `UI_TAG`, so
 ### Snapshot (pure data, rebuilt each tick)
 
 For every faction in `ns.enums.FactionName`, collect its augmentations; drop anything
-in `getOwnedAugmentations(true)` (installed *and* queued) and drop NeuroFlux Governor
-(repeatable special case, out of scope). Per remaining aug:
+in `getOwnedAugmentations(true)` (installed *and* queued) EXCEPT NeuroFlux Governor,
+which is repeatable and therefore always listed (price/repReq already reflect the
+next level). Per remaining aug:
 
 - `name`, `price` (current, post-inflation), `repReq`, `stats` summary line generated
   from `getAugmentationStats` (only multipliers ≠ 1, formatted "+40% hack exp · +25%
@@ -109,7 +110,9 @@ Top to bottom, matching the mock:
 1. **Header:** "Augmentations — not yet installed" · "N across M factions" ·
    "K ready to buy" (success color) · "cash $X" (money color, live).
 2. **Filter bar:** tabs [All factions | Joined + Invited | Joined only] (default
-   Joined + Invited) · "Purchasable now only" toggle · sort dropdown right-aligned
+   Joined + Invited) · "Purchasable now only" toggle · "Group by faction" toggle
+   (groups visible rows under their best-source faction, groups ranked by their
+   closest-to-ready row) · sort dropdown right-aligned
    (closest to ready [default] / price / rep required / name).
 3. **Effect chips:** one per category with the count of *currently visible* augs in
    it; multi-select OR filter; "clear ×" appears when any are active.
@@ -148,5 +151,6 @@ sweep. No automated harness exists for in-game DOM scripts in this repo.
 
 ## Out of scope
 
-NeuroFlux Governor rows, dragging/resizing the window, hotkey toggle, install-queue
-cart with multiplier preview (mock 1B), persistence of filter choices across runs.
+Dragging/resizing the window, hotkey toggle, install-queue cart with multiplier
+preview (mock 1B), persistence of filter choices across runs. (NeuroFlux Governor
+and group-by-faction were originally out of scope; added 2026-07-09 by request.)

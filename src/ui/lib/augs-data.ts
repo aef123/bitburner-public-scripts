@@ -6,8 +6,9 @@ import { NS } from "../../../NetScriptDefinitions";
  * (which is also the sort order), effect categories for the filter chips, and
  * a rep-rate ETA. No DOM here; ui/augs.ts renders whatever this produces.
  *
- * Requires SF-4 (caller probes). NeuroFlux Governor is excluded (repeatable
- * special case).
+ * Requires SF-4 (caller probes). NeuroFlux Governor always appears — it's
+ * repeatable, so owning it never hides it, and price/rep reflect the next
+ * level (the game's price/repReq calls already scale per level).
  */
 
 export type FactionParam = Parameters<NS["singularity"]["getAugmentationsFromFaction"]>[0];
@@ -177,7 +178,8 @@ export function buildSnapshot(ns: NS, tracker: RepRateTracker): AugSnapshot {
     const rep = ns.singularity.getFactionRep(faction);
     if (membership === "joined") tracker.record(faction, rep, now);
     for (const name of augs) {
-      if (name === NFG || ownedOrQueued.has(name)) continue;
+      // NFG is repeatable: never hidden by ownership, always buyable again.
+      if (name !== NFG && ownedOrQueued.has(name)) continue;
       const list = sellers.get(name) ?? [];
       list.push({ faction, rep, membership });
       sellers.set(name, list);
