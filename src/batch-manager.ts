@@ -59,6 +59,9 @@ import {
  *   --buy true            set false to disable purchasing entirely
  *   --backdoor true       install backdoors via Singularity (never the
  *                         World Daemon — that backdoor ends the BitNode)
+ *   --programs true       buy the Tor router and every darkweb program as
+ *                         money allows (except DarkscapeNavigator.exe and
+ *                         Formulas.exe)
  *   --logLevel 2          0=ERROR 1=WARNING 2=INFO 3=VERBOSE 4=DEBUG
  *
  * Design: docs/superpowers/specs/2026-07-05-hwgw-batcher-design.md
@@ -68,6 +71,13 @@ const CONTROLLER = "batch-controller.js";
 const WORKERS = ["batch-hack.js", "batch-grow.js", "batch-weaken.js"];
 /** NEVER auto-backdoor: backdooring the World Daemon ENDS THE BITNODE. */
 const WORLD_DAEMON = "w0r1d_d43m0n";
+/**
+ * Darkweb programs the manager must NOT buy: DarkscapeNavigator unlocks the
+ * Dark Net (a deliberate player choice), Formulas is $5b (bootstrap handles
+ * it on its own schedule).
+ */
+const EXCLUDED_PROGRAMS = new Set<string>(["DarkscapeNavigator.exe", "Formulas.exe"]);
+const TOR_COST = 200_000;
 
 interface Config {
   homeReserve: number;
@@ -96,11 +106,13 @@ export async function main(ns: NS): Promise<void> {
     ["prefix", "batch"],
     ["buy", true],
     ["backdoor", true],
+    ["programs", true],
     ["logLevel", LogLevel.INFO],
   ]);
   const interval = flags.interval as number;
   const buy = flags.buy as boolean;
   const wantBackdoor = flags.backdoor as boolean;
+  const wantPrograms = flags.programs as boolean;
   const cfg: Config = {
     homeReserve: flags.homeReserve as number,
     homeMaxPct: flags.homeMaxPct as number,
@@ -116,16 +128,16 @@ export async function main(ns: NS): Promise<void> {
   const log: ILogger = new OtlpLogger(ns, { level: cfg.logLevel });
   const otel = log; // spans/metrics ride the ILogger interface (ns.telemetry underneath)
 
-  // Backdooring needs Singularity (SF-4) — feature-detect with one cheap call.
-  let canBackdoor = false;
-  if (wantBackdoor) {
-    try {
-      ns.singularity.getCurrentServer();
-      canBackdoor = true;
-    } catch {
-      log.log("Singularity (SF-4) unavailable — skipping auto-backdoor.", LogLevel.VERBOSE);
-    }
+  // Backdooring and program-buying need Singularity (SF-4) — feature-detect once.
+  let hasSingularity = false;
+  try {
+    ns.singularity.getCurrentServer();
+    hasSingularity = true;
+  } catch {
+    log.log("Singularity (SF-4) unavailable — skipping auto-backdoor and program purchases.", LogLevel.VERBOSE);
   }
+  const canBackdoor = wantBackdoor && hasSingularity;
+  const canBuyPrograms = wantPrograms && hasSingularity;
 
   const controllerRam = ns.getScriptRam(CONTROLLER);
   const rams: WorkerRams = {
@@ -231,7 +243,17 @@ export async function main(ns: NS): Promise<void> {
       otel.traces.endSpan(buySpan);
     }
 
-    // 5) Backdoor every eligible server (NEVER the World Daemon). Blocks
+    // 5) Tor + darkweb programs (more port crackers = more rooted servers
+    //    next pass). Excluded: DarkscapeNavigator, Formulas.
+    if (canBuyPrograms) {
+      try {
+        purchasePrograms(ns, log);
+      } catch (err) {
+        log.log(`program purchase pass failed: ${String(err)}`, LogLevel.WARNING);
+      }
+    }
+
+    // 6) Backdoor every eligible server (NEVER the World Daemon). Blocks
     //    ~hack time per install, so it runs after everything else in the pass.
     if (canBackdoor) {
       const backdoorSpan = otel.traces.startSpan("backdoor", { parent: passSpan });
@@ -243,6 +265,30 @@ export async function main(ns: NS): Promise<void> {
     otel.traces.endSpan(passSpan, { attributes: { rooted, batchers: assignments.length } });
     firstPass = false;
     await ns.sleep(interval);
+  }
+}
+
+/**
+ * Buy the Tor router, then every darkweb program we're missing and can afford
+ * — EXCEPT the excluded ones (DarkscapeNavigator: a deliberate player unlock;
+ * Formulas: $5b, bootstrap's job). The program list comes from the darkweb
+ * itself, so fork-added programs are covered automatically.
+ */
+function purchasePrograms(ns: NS, log: ILogger): void {
+  if (!ns.hasTorRouter()) {
+    if (ns.getServerMoneyAvailable("home") >= TOR_COST && ns.singularity.purchaseTor()) {
+      log.log("Bought the Tor router.", LogLevel.INFO);
+    }
+    return; // no darkweb access until Tor exists
+  }
+
+  for (const program of ns.singularity.getDarkwebPrograms()) {
+    if (EXCLUDED_PROGRAMS.has(program) || ns.fileExists(program, "home")) continue;
+    const cost = ns.singularity.getDarkwebProgramCost(program);
+    if (cost <= 0 || ns.getServerMoneyAvailable("home") < cost) continue;
+    if (ns.singularity.purchaseProgram(program)) {
+      log.log(`Bought ${program} for $${ns.format.number(cost)}.`, LogLevel.INFO);
+    }
   }
 }
 
