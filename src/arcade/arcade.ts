@@ -1,31 +1,35 @@
 import { NS } from "../../NetScriptDefinitions";
 import { h, installVendor, base64ToBytes, Vendor } from "arcade/lib/realm";
 import { Cabinet, Colors } from "arcade/cabinet";
-import { GAMES, VENDOR_GLKAPI, VENDOR_ZVM } from "arcade/config";
+import { GAMES } from "arcade/games";
 
 /**
  * Launch the New Tokyo Arcade in its own in-game window.
  *
  *   run arcade/arcade.js
  *
- * Opens this script's tail as the cabinet window, renders a menu of Zork
- * games (ns.printRaw hosts the live React UI), and plays the selected game —
- * the same ZVM interpreter, story files, and localStorage saves as the
- * built-in arcade. EVERYTHING loads from the in-game home filesystem that
- * install.js unpacked — no network access at play time. Vendor libraries are
- * injected once as inline <script> tags; story files are decoded from base64.
+ * Fully self-contained — no download, no install, no CDN. Everything ships in
+ * this repo and syncs to the game like any other script: the story files are
+ * bundled as base64 modules (imported via arcade/games), and the Parchment
+ * vendor libraries ride along as arcade/vendor/*.js (read here and injected as
+ * inline <script> tags, since they're UMD/classic, not ES modules).
  *
- * The script idles while you play (a plain timer, no ns.sleep) and exits when
- * you pick "Quit arcade", tearing the window down.
+ * Opens this script's tail as the cabinet window, renders a menu of Zork games
+ * (ns.printRaw hosts the live React UI), and plays the picked game — same ZVM
+ * interpreter and localStorage saves as the built-in arcade. Idles on a plain
+ * timer while you play; exits (closing the window) on "Quit arcade".
  */
+const VENDOR_GLKAPI = "arcade/vendor/glkapi.js";
+const VENDOR_ZVM = "arcade/vendor/zvm.js";
+
 export async function main(ns: NS): Promise<void> {
   ns.disableLog("ALL");
 
-  // Read the unpacked assets from home (0 GB ns.read). Missing = not installed.
+  // Vendor libraries: synced in-game as ordinary scripts, read as text here.
   const glkapi = ns.read(VENDOR_GLKAPI);
   const zvm = ns.read(VENDOR_ZVM);
   if (!glkapi || !zvm) {
-    ns.tprint(`ERROR: vendor code not found (${VENDOR_GLKAPI}, ${VENDOR_ZVM}). Run: run arcade/install.js`);
+    ns.tprint(`ERROR: vendor code not found (${VENDOR_GLKAPI}, ${VENDOR_ZVM}). Did the build sync?`);
     return;
   }
 
@@ -37,13 +41,9 @@ export async function main(ns: NS): Promise<void> {
     return;
   }
 
-  // Decode every story once, up front (each ~86 KB).
+  // Decode every bundled story once (each ~86 KB).
   const stories: Record<string, Uint8Array> = {};
-  for (const game of GAMES) {
-    const b64 = ns.read(game.story);
-    if (b64) stories[game.key] = base64ToBytes(b64.trim());
-    else ns.tprint(`WARN: ${game.story} missing — ${game.title} won't be playable. Re-run install.js.`);
-  }
+  for (const game of GAMES) stories[game.key] = base64ToBytes(game.storyB64);
 
   const t = ns.ui.getTheme();
   const colors: Colors = {
@@ -63,9 +63,8 @@ export async function main(ns: NS): Promise<void> {
   ns.ui.openTail();
   ns.ui.setTailTitle("New Tokyo Arcade");
   ns.ui.resizeTail(820, 640);
-  // Render the live cabinet into this script's tail. The component owns its
-  // own state via hooks, so this single render call is enough — it reconciles
-  // in place as you navigate and play.
+  // One render: the Cabinet owns its state via hooks and reconciles in place
+  // as you navigate and play.
   ns.printRaw(h(Cabinet, { colors, vendor, stories, onQuit }));
 
   // Idle on a plain delay (never ns.sleep — keeps the loop ns-free while the

@@ -78,7 +78,7 @@ export function installVendor(glkapiSource: string, zvmSource: string): Vendor {
   return { ZVM: win.ZVM, GlkClass: win.GlkClass };
 }
 
-/** Decode a base64 story file (as unpacked in-game) to raw bytes. 0 GB. */
+/** Decode a base64 story file to raw bytes. 0 GB. */
 export function base64ToBytes(b64: string): Uint8Array {
   const binary = getWin().atob(b64) as string;
   const bytes = new Uint8Array(binary.length);

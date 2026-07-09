@@ -1,7 +1,7 @@
 import { getReact, h, Vendor } from "arcade/lib/realm";
 import { StyledRun, TerminalState } from "arcade/glkote";
 import { createZorkSession, ZorkSession } from "arcade/session";
-import { ArcadeGame, GAMES } from "arcade/config";
+import { ArcadeGame, GAMES } from "arcade/games";
 
 /**
  * The arcade cabinet UI, built with React.createElement (no JSX/MUI so it
