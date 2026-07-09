@@ -18,8 +18,10 @@ import {
  * One row per augmentation you haven't installed or queued, sorted by
  * readiness (buyable → rep short w/ ETA → cash short → prerequisite → join
  * required → locked), with best source resolved to your highest-rep faction.
- * Filter by faction scope, effect chips, or "purchasable now only"; Queue
- * buys immediately (game queues it for install), Join accepts an invitation.
+ * NeuroFlux Governor always appears (repeatable; price/rep are next-level).
+ * Filter by faction scope, effect chips, or "purchasable now only"; group by
+ * faction if preferred; Queue buys immediately (game queues it for install),
+ * Join accepts an invitation.
  *
  * Esc or ✕ closes (kills this script; ns.atExit sweeps the panel — ui/reset.js
  * also removes it). Requires Singularity (SF-4). Colors come from your current
@@ -191,6 +193,7 @@ function AugsWindow(props: WindowProps): any {
   const react = getReact();
   const [tab, setTab] = react.useState("open") as [Tab, (v: Tab) => void];
   const [buyableOnly, setBuyableOnly] = react.useState(false) as [boolean, (v: boolean) => void];
+  const [byFaction, setByFaction] = react.useState(false) as [boolean, (v: boolean) => void];
   const [cats, setCats] = react.useState([] as EffectCategory[]) as [EffectCategory[], (v: EffectCategory[]) => void];
   const [sort, setSort] = react.useState("ready") as [SortKey, (v: SortKey) => void];
   const [failed, setFailed] = react.useState(null) as [string | null, (v: string | null) => void];
@@ -219,6 +222,50 @@ function AugsWindow(props: WindowProps): any {
   const toggleCat = (c: EffectCategory): void => {
     setCats(cats.includes(c) ? cats.filter((x) => x !== c) : [...cats, c]);
   };
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const toggle = (on: boolean, label: string, onClick: () => void): any =>
+    h(
+      "label",
+      {
+        onClick,
+        style: {
+          display: "flex",
+          alignItems: "center",
+          gap: "8px",
+          fontSize: "12px",
+          color: s.secondary,
+          cursor: "pointer",
+        },
+      },
+      h(
+        "span",
+        {
+          style: {
+            width: "26px",
+            height: "14px",
+            borderRadius: "7px",
+            background: on ? s.cyan : s.track,
+            position: "relative",
+            display: "inline-block",
+            transition: "background 120ms ease-out",
+          },
+        },
+        h("span", {
+          style: {
+            position: "absolute",
+            top: "2px",
+            left: on ? "14px" : "2px",
+            width: "10px",
+            height: "10px",
+            borderRadius: "50%",
+            background: s.text,
+            transition: "left 120ms ease-out",
+          },
+        }),
+      ),
+      label,
+    );
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const bar = (frac: number, color: string): any =>
@@ -403,6 +450,42 @@ function AugsWindow(props: WindowProps): any {
       h("div", { style: { textAlign: "right" } }, statusCell(r)),
     );
 
+  // Groups keyed by best source; Map keeps insertion order, so groups come out
+  // ranked by their closest-to-ready row (or the active sort).
+  const grouped = new Map<FactionParam, AugRow[]>();
+  if (byFaction) {
+    for (const r of sorted) {
+      const list = grouped.get(r.bestSource.faction) ?? [];
+      list.push(r);
+      grouped.set(r.bestSource.faction, list);
+    }
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const groupHeader = (faction: FactionParam, rows: AugRow[]): any =>
+    h(
+      "div",
+      {
+        key: `group-${faction}`,
+        style: {
+          display: "flex",
+          alignItems: "baseline",
+          gap: "10px",
+          padding: "7px 20px",
+          background: s.deep,
+          borderBottom: `1px solid ${s.border}`,
+        },
+      },
+      h("span", { style: { fontFamily: s.mono, fontSize: "12px", fontWeight: 600, color: s.cyan } }, faction),
+      rows[0].bestSource.membership === "invited" ? tag("INVITED", s.cyan) : null,
+      rows[0].bestSource.membership === "locked" ? tag("LOCKED", s.faint) : null,
+      h(
+        "span",
+        { style: { fontFamily: s.mono, fontSize: "10px", color: s.faint } },
+        `${rows.length} aug${rows.length > 1 ? "s" : ""}`,
+      ),
+    );
+
   return h(
     "div",
     {
@@ -514,47 +597,8 @@ function AugsWindow(props: WindowProps): any {
             ),
           ),
         ),
-        h(
-          "label",
-          {
-            onClick: () => setBuyableOnly(!buyableOnly),
-            style: {
-              display: "flex",
-              alignItems: "center",
-              gap: "8px",
-              fontSize: "12px",
-              color: s.secondary,
-              cursor: "pointer",
-            },
-          },
-          h(
-            "span",
-            {
-              style: {
-                width: "26px",
-                height: "14px",
-                borderRadius: "7px",
-                background: buyableOnly ? s.cyan : s.track,
-                position: "relative",
-                display: "inline-block",
-                transition: "background 120ms ease-out",
-              },
-            },
-            h("span", {
-              style: {
-                position: "absolute",
-                top: "2px",
-                left: buyableOnly ? "14px" : "2px",
-                width: "10px",
-                height: "10px",
-                borderRadius: "50%",
-                background: s.text,
-                transition: "left 120ms ease-out",
-              },
-            }),
-          ),
-          "Purchasable now only",
-        ),
+        toggle(buyableOnly, "Purchasable now only", () => setBuyableOnly(!buyableOnly)),
+        toggle(byFaction, "Group by faction", () => setByFaction(!byFaction)),
         h("div", { style: { flex: 1 } }),
         h(
           "label",
@@ -666,7 +710,9 @@ function AugsWindow(props: WindowProps): any {
       h(
         "div",
         { style: { overflowY: "auto", flex: 1 } },
-        ...sorted.map(row),
+        ...(byFaction
+          ? [...grouped.entries()].flatMap(([faction, rows]) => [groupHeader(faction, rows), ...rows.map(row)])
+          : sorted.map(row)),
         sorted.length === 0
           ? h(
               "div",
