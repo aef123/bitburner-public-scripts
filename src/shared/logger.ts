@@ -1,4 +1,4 @@
-import { NS, NetscriptPort } from "../../NetScriptDefinitions";
+import { NS } from "../../NetScriptDefinitions";
 
 export enum LogLevel {
     ERROR = 0,
@@ -9,44 +9,88 @@ export enum LogLevel {
     GLOBAL = 100
 }
 
-export interface ILogger {    
-    log(message: string, level: LogLevel): boolean;
+/** Key/value dimensions attached to metrics, spans, and span events. */
+export type Attributes = Record<string, string | number | boolean>;
+
+/** Metric emission — shaped exactly like ns.telemetry.metrics. */
+export interface ILoggerMetrics {
+    /** Add to a monotonic counter (creates it on first use). */
+    counter(name: string, value?: number, attributes?: Attributes): void;
+    /** Add to (or subtract from) an up/down counter. */
+    upDownCounter(name: string, value: number, attributes?: Attributes): void;
+    /** Set the current value of a gauge. */
+    gauge(name: string, value: number, attributes?: Attributes): void;
+    /** Record a sample into a histogram. */
+    histogram(name: string, value: number, attributes?: Attributes): void;
 }
 
-export class NullLogger implements ILogger 
-{
-    constructor()
-    {        
-    }
+/** Span emission — shaped exactly like ns.telemetry.traces (handle-based). */
+export interface ILoggerTraces {
+    /** Start a span; returns an opaque handle ("" when tracing is unavailable). */
+    startSpan(name: string, options?: { attributes?: Attributes; parent?: string }): string;
+    /** End a span, optionally marking it errored / setting final attributes. */
+    endSpan(handle: string, options?: { error?: boolean; attributes?: Attributes }): void;
+    /** Add a timestamped event to an open span. */
+    spanEvent(handle: string, name: string, attributes?: Attributes): void;
+    /** Add/update attributes on an open span. */
+    setSpanAttributes(handle: string, attributes: Attributes): void;
+}
 
-    log(message: string, level: LogLevel = LogLevel.INFO): boolean 
+export interface ILogger {
+    log(message: string, level: LogLevel): boolean;
+    /** Metrics sink (no-op on loggers without a telemetry backend). */
+    readonly metrics: ILoggerMetrics;
+    /** Trace sink (no-op on loggers without a telemetry backend). */
+    readonly traces: ILoggerTraces;
+}
+
+/** Shared no-op sinks for loggers without a telemetry backend. */
+export const NOOP_METRICS: ILoggerMetrics = {
+    counter: () => undefined,
+    upDownCounter: () => undefined,
+    gauge: () => undefined,
+    histogram: () => undefined,
+};
+
+export const NOOP_TRACES: ILoggerTraces = {
+    startSpan: () => "",
+    endSpan: () => undefined,
+    spanEvent: () => undefined,
+    setSpanAttributes: () => undefined,
+};
+
+export class NullLogger implements ILogger
+{
+    readonly metrics = NOOP_METRICS;
+    readonly traces = NOOP_TRACES;
+
+    log(message: string, level: LogLevel = LogLevel.INFO): boolean
     {
         return true;
     }
 }
 
-// NOTE: the engine-backed TelemetryLogger (ns.telemetry) is gone — stock Bitburner
-// has no ns.telemetry. Use OtlpLogger from shared/otlpTelemetry instead: it is a
-// drop-in ILogger that ships logs to your OTLP collector from pure user-space.
+// NOTE: for logs/metrics/traces that ship to an OTLP collector, use OtlpLogger
+// from shared/otlpLogger — it rides the engine's built-in ns.telemetry.* API.
 
 export class Logger implements ILogger {
     private ns: NS;
     private level: LogLevel;
     private logToTerminal: boolean;
-    private logCount: number;
+    readonly metrics = NOOP_METRICS;
+    readonly traces = NOOP_TRACES;
 
     constructor(ns: NS, level: LogLevel = LogLevel.ERROR, logToTerminal: boolean = false) {
         this.ns = ns;
-        this.level = level;  
+        this.level = level;
         this.logToTerminal = logToTerminal;
-        this.logCount = 0;
     }
 
     set logLevel(level: LogLevel) {
         this.level = level;
     }
 
-    log(message: string, level: LogLevel = LogLevel.INFO): boolean 
+    log(message: string, level: LogLevel = LogLevel.INFO): boolean
     {
         if (level === LogLevel.GLOBAL || level <= this.level)
         {
@@ -54,13 +98,13 @@ export class Logger implements ILogger {
             this.ns.print(m);
 
             if (this.logToTerminal || level <= LogLevel.WARNING){
-                this.ns.tprint(m);                
+                this.ns.tprint(m);
             }
-            return true;            
+            return true;
         } else {
             return false;
         }
-    }    
+    }
 
     private levelName(level: LogLevel): string {
         switch (level){

@@ -1,6 +1,6 @@
 import { NS } from "../NetScriptDefinitions";
 import { ILogger, LogLevel } from "shared/logger";
-import { OtlpLogger } from "shared/otlpTelemetry";
+import { OtlpLogger } from "shared/otlpLogger";
 
 /**
  * Assigns EVERY gang member to the same task in one shot. Built for the two bulk

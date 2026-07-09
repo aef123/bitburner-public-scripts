@@ -1,6 +1,6 @@
 import { NS } from "../NetScriptDefinitions";
 import { ILogger, LogLevel } from "shared/logger";
-import { OtlpLogger } from "shared/otlpTelemetry";
+import { OtlpLogger } from "shared/otlpLogger";
 
 /**
  * Minimal HGW worker — keeps ONE target server prepped and skims its money,

@@ -1,7 +1,7 @@
 import { NS } from "../NetScriptDefinitions";
 import { listServers } from "shared/serverWalker";
 import { ILogger, LogLevel } from "shared/logger";
-import { OtlpClient, OtlpLogger } from "shared/otlpTelemetry";
+import { OtlpLogger } from "shared/otlpLogger";
 
 /**
  * Auto-solver for coding contracts. Crawls the whole network, and for every
@@ -612,7 +612,7 @@ interface Counts {
  * empty traces would be noise). The pass span is created lazily on the first
  * contract, with a child span per contract carrying host/file/type/result.
  */
-function solvePass(ns: NS, hosts: string[], dry: boolean, quiet: boolean, handled: Set<string>, otel: OtlpClient): Counts {
+function solvePass(ns: NS, hosts: string[], dry: boolean, quiet: boolean, handled: Set<string>, otel: ILogger): Counts {
   const c: Counts = { found: 0, solved: 0, failed: 0, skipped: 0 };
   let passSpan = "";
   const pass = (): string => (passSpan ||= otel.traces.startSpan("solve-contracts.pass", { attributes: { dry } }));
@@ -689,9 +689,8 @@ export async function main(ns: NS): Promise<void> {
   const once = flags.once as boolean;
   const interval = flags.interval as number;
 
-  const otlp = new OtlpLogger(ns);
-  const log: ILogger = otlp;
-  const otel = otlp.client;
+  const log: ILogger = new OtlpLogger(ns);
+  const otel = log; // spans ride the ILogger interface (ns.telemetry underneath)
 
   const handled = new Set<string>();
   const summary = (c: Counts): string =>
@@ -699,9 +698,7 @@ export async function main(ns: NS): Promise<void> {
 
   if (once) {
     const c = solvePass(ns, onlyHost ? [onlyHost] : listServers(ns), dry, quiet, handled, otel);
-    //ns.tprint(summary(c));
-    log.log(summary(c),LogLevel.INFO);
-    await otel.flush(); // ship the pass's spans/logs before the script exits
+    log.log(summary(c), LogLevel.INFO); // the engine pipeline ships spans/logs itself — no flush needed
     return;
   }
 

@@ -1,5 +1,5 @@
 import { NS, NetscriptPort } from "../../NetScriptDefinitions";
-import { ILogger, LogLevel, Logger, NullLogger } from "shared/logger";
+import { ILogger, LogLevel, Logger, NOOP_METRICS, NOOP_TRACES, NullLogger } from "shared/logger";
 import { PortType } from "shared/PortType";
 
 type RemoteLogMessage = {
@@ -13,6 +13,9 @@ export class RemoteLogger implements ILogger {
     private level: LogLevel;
     private context: string;
     private logger: ILogger;
+    // Port-based logging only — metrics/traces go through OtlpLogger instead.
+    readonly metrics = NOOP_METRICS;
+    readonly traces = NOOP_TRACES;
 
     static CreateLogger(ns: NS, level: LogLevel, logToTerminal: boolean, context: string = ""): RemoteLogger
     {

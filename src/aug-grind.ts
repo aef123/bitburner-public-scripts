@@ -1,6 +1,6 @@
 import { NS } from "../NetScriptDefinitions";
 import { ILogger, LogLevel } from "shared/logger";
-import { OtlpLogger } from "shared/otlpTelemetry";
+import { OtlpLogger } from "shared/otlpLogger";
 
 /**
  * One full augmentation run, end to end:

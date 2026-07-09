@@ -1,6 +1,6 @@
 import { NS } from "../NetScriptDefinitions";
 import { ILogger, LogLevel } from "shared/logger";
-import { OtlpLogger } from "shared/otlpTelemetry";
+import { OtlpLogger } from "shared/otlpLogger";
 
 /**
  * Post-augmentation bootstrap. Run this on `home` right after installing
@@ -11,8 +11,8 @@ import { OtlpLogger } from "shared/otlpTelemetry";
  * What it does:
  *   1. Launches solve-contracts.js (contract income) — if not already running.
  *   2. Launches batch-manager.js (HWGW batch hacking + rooting) — if not already running.
- *   3. Launches metric-scraper.js (user-space OTLP metrics) — if not already running.
- *      Also ui/palette.js (Ctrl+K page-jump palette) — if not already running.
+ *   3. Launches ui/palette.js (Ctrl+K page-jump palette) — if not already running.
+ *      (Engine telemetry auto-captures logs/metrics — no scraper script.)
  *   4. Loops on two independent jobs until both are complete, then exits:
  *        - TRAINING, in strict priority order, each to `--target` (default 50):
  *            a. Hacking  @ Rothman University, Sector-12
@@ -122,11 +122,10 @@ export async function main(ns: NS): Promise<void> {
     return;
   }
 
-  // 1)–3) Kick off income + telemetry + the Ctrl+K palette. All idempotent —
-  // skipped if already running.
+  // 1)–3) Kick off income + the Ctrl+K palette. All idempotent — skipped if
+  // already running. (Telemetry is engine-built-in now; nothing to launch.)
   launch(ns, "solve-contracts.js", log);
   launch(ns, "batch-manager.js", log);
-  launch(ns, "metric-scraper.js", log);
   launch(ns, "ui/palette.js", log);
 
   log.log(`bootstrap started — training every stat to ${target}, buying programs as money allows.`, LogLevel.INFO);
@@ -135,8 +134,8 @@ export async function main(ns: NS): Promise<void> {
   let trainingDone = false;
 
   // 4) Loop on training + buying until both are finished, then exit so bootstrap
-  //    stops holding RAM (solve-contracts, batch-manager and metric-scraper keep
-  //    running, and the committed crime repeats on its own).
+  //    stops holding RAM (solve-contracts and batch-manager keep running, and
+  //    the committed crime repeats on its own).
   while (true) {
     // Purchasing runs every pass, in parallel with training.
     doPurchases(ns, log);

@@ -1,7 +1,7 @@
 import { NS, Server } from "../NetScriptDefinitions";
 import { walkServers } from "shared/serverWalker";
 import { ILogger, LogLevel } from "shared/logger";
-import { OtlpLogger } from "shared/otlpTelemetry";
+import { OtlpLogger } from "shared/otlpLogger";
 import {
   batchRam,
   BatchThreads,
@@ -107,9 +107,8 @@ export async function main(ns: NS): Promise<void> {
     logLevel: flags.logLevel as number,
   };
 
-  const otlp = new OtlpLogger(ns, { level: cfg.logLevel });
-  const log: ILogger = otlp;
-  const otel = otlp.client;
+  const log: ILogger = new OtlpLogger(ns, { level: cfg.logLevel });
+  const otel = log; // spans/metrics ride the ILogger interface (ns.telemetry underneath)
 
   const controllerRam = ns.getScriptRam(CONTROLLER);
   const rams: WorkerRams = {

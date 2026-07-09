@@ -1,7 +1,7 @@
 import { NS } from "../NetScriptDefinitions";
 import { walkServers } from "shared/serverWalker";
 import { ILogger, LogLevel } from "shared/logger";
-import { OtlpLogger } from "shared/otlpTelemetry";
+import { OtlpLogger } from "shared/otlpLogger";
 
 /**
  * Beginner auto-hacker / orchestrator.
@@ -64,12 +64,12 @@ export async function main(ns: NS): Promise<void> {
   const oversample = flags.oversample as number;
   const wantBackdoor = flags.backdoor as boolean;
 
-  // Pure user-space OTLP telemetry — logs ship to the collector AND echo to this
-  // script's tail; every management pass is traced (auto-hack.pass > walk / root /
-  // sync / plan / deploy / backdoor). Run `auto-hack.js --logLevel 4` for DEBUG output.
-  const otlp = new OtlpLogger(ns, { level: flags.logLevel as number });
-  const log: ILogger = otlp;
-  const otel = otlp.client;
+  // Engine-built-in OTLP telemetry (ns.telemetry) — logs ship through the
+  // game's pipeline AND echo to this script's tail; every management pass is
+  // traced (auto-hack.pass > walk / root / sync / plan / deploy / backdoor).
+  // Run `auto-hack.js --logLevel 4` for DEBUG output.
+  const log: ILogger = new OtlpLogger(ns, { level: flags.logLevel as number });
+  const otel = log; // spans ride the ILogger interface (ns.telemetry underneath)
 
   const workerRam = ns.getScriptRam(WORKER);
   if (workerRam === 0) {
