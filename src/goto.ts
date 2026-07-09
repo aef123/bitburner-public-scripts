@@ -1,51 +1,82 @@
 import { NS } from "../NetScriptDefinitions";
-import { findPath } from "shared/serverWalker";
+import { findPath, listServers } from "shared/serverWalker";
 
 /**
- * Connect your terminal to any server by name, walking the network tree for you.
- * You give it an exact hostname; it finds the route from `home` and hops there so
- * you don't have to type a chain of `connect` commands by hand.
+ * Find a server and print the connection path from home to it. Add --go to
+ * actually take you there.
  *
- *   run goto.js n00dles
- *   run goto.js CSEC
- *   run goto.js run4theh111z
+ *   run goto.js CSEC              print the path to CSEC
+ *   run goto.js csec              partial/case-insensitive names work too
+ *   run goto.js run4 --go         find run4theh111z and connect to it
  *
- * Two connection paths, tried in this order:
- *   1. Singularity (Source-File 4): walks the route with ns.singularity.connect,
- *      hop by hop. Clean and fully in-API.
- *   2. Terminal fallback (no SF-4): types `home; connect a; connect b; ...` into
- *      the real terminal input via the DOM. `eval("document")` keeps this
- *      RAM-free — referencing `document` directly would add 25 GB to this script.
+ * Name matching: exact hostname first; otherwise a case-insensitive
+ * substring search across the whole network — a unique match is used, and
+ * multiple matches are listed so you can be more specific.
  *
- * The target must be an EXACT hostname (case-sensitive, as the game stores it).
- * Not sure of the name? `run server-tree.js` prints the whole reachable network.
+ * Connecting (--go) tries two routes, in order:
+ *   1. Singularity (Source-File 4): walks the route with
+ *      ns.singularity.connect, hop by hop. Clean and fully in-API.
+ *   2. Terminal fallback (no SF-4): types `home; connect a; connect b; ...`
+ *      into the real terminal input via the DOM. `eval("document")` keeps
+ *      this RAM-free — referencing `document` directly would add 25 GB.
  */
 
 export async function main(ns: NS): Promise<void> {
-  const target = String(ns.args[0] ?? "").trim();
-  if (!target) {
-    ns.tprint("Usage: run goto.js <hostname>   (exact name; try server-tree.js to list them)");
+  const flags = ns.flags([["go", false]]);
+  const query = String((flags._ as string[])[0] ?? "").trim();
+  const go = flags.go as boolean;
+
+  if (!query) {
+    ns.tprint("Usage: run goto.js <name> [--go]   (partial names ok; --go connects you there)");
     return;
   }
 
-  // findPath walks from home and returns the inclusive route [home, ..., target],
-  // or null if the target isn't reachable / the name doesn't match exactly.
+  const target = resolveServer(ns, query);
+  if (!target) return; // resolveServer already explained why
+
   const path = findPath(ns, target);
   if (!path) {
-    ns.tprint(`ERROR: "${target}" not found in the network (exact hostname required). Try: run server-tree.js`);
-    return;
-  }
-  if (path.length === 1) {
-    ns.tprint("Already at home — nothing to do.");
+    ns.tprint(`ERROR: "${target}" is not reachable from home.`);
     return;
   }
 
-  // Prefer Singularity when it's available; otherwise drive the terminal directly.
+  // Always show the route — both as a picture and as a paste-able command.
+  ns.tprint(`Path to ${target}:  ${path.join(" > ")}`);
+  if (path.length > 1) {
+    ns.tprint(`Terminal: home; ${path.slice(1).map((h) => `connect ${h}`).join("; ")}`);
+  }
+
+  if (!go) return;
+  if (path.length === 1) {
+    ns.tprint("Already at home — nothing to connect to.");
+    return;
+  }
   if (hasSingularity(ns)) {
     connectViaSingularity(ns, path, target);
   } else {
     connectViaTerminal(ns, path, target);
   }
+}
+
+/**
+ * Exact hostname match first; otherwise case-insensitive substring search.
+ * Returns the single match, or null after printing the problem (no match /
+ * ambiguous).
+ */
+function resolveServer(ns: NS, query: string): string | null {
+  const servers = listServers(ns);
+  if (servers.includes(query)) return query;
+
+  const q = query.toLowerCase();
+  const matches = servers.filter((s) => s.toLowerCase().includes(q));
+  if (matches.length === 1) return matches[0];
+  if (matches.length === 0) {
+    ns.tprint(`ERROR: no server matches "${query}". Try: run server-tree.js`);
+    return null;
+  }
+  ns.tprint(`"${query}" matches ${matches.length} servers — be more specific:`);
+  for (const m of matches.sort()) ns.tprint(`  ${m}`);
+  return null;
 }
 
 /** Feature-detect Source-File 4: ns.singularity always exists but throws without it. */
@@ -67,7 +98,7 @@ function connectViaSingularity(ns: NS, path: string[], target: string): void {
       return;
     }
   }
-  ns.tprint(`Connected to ${target}  [${path.join(" > ")}]`);
+  ns.tprint(`Connected to ${target}.`);
 }
 
 /**
