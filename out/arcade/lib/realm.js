@@ -1,0 +1,77 @@
+/**
+ * Browser-realm access for the arcade — self-contained so the arcade package
+ * is distributable on its own (no dependency on the rest of this repo).
+ *
+ * Bitburner's static RAM analyzer charges 25 GB for the identifiers `window`
+ * and `document`. Scripts run in the game's own browser realm, so
+ * `eval("document")` reaches the same object for 0 GB — the analyzer only
+ * scans identifiers, never strings. React/ReactDOM are exposed as globals by
+ * the game (globalThis.React), so components build with h() (createElement),
+ * no JSX/bundler needed. `fetch`, `URL`, `Blob` are ordinary globals (0 GB).
+ */
+/** The game's document, RAM-free. */
+export function getDoc() {
+    return eval("document");
+}
+/** The game's window/globalThis, RAM-free. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function getWin() {
+    return eval("window");
+}
+/** The game's React global. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function getReact() {
+    const react = getWin().React;
+    if (!react)
+        throw new Error("globalThis.React missing — game version no longer exposes it?");
+    return react;
+}
+/** The game's ReactDOM global. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function getReactDOM() {
+    return getWin().ReactDOM;
+}
+/** React.createElement shorthand (build UIs without JSX). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function h(type, props, ...children) {
+    return getReact().createElement(type, props, ...children);
+}
+/** Run vendor source as an inline classic <script> (once per tag id). */
+function injectSource(id, source) {
+    const doc = getDoc();
+    if (doc.getElementById(id))
+        return;
+    const el = doc.createElement("script");
+    el.id = id;
+    el.textContent = source; // classic script: runs synchronously on append
+    doc.head.appendChild(el);
+}
+/**
+ * Install the Parchment vendor libraries from their SOURCE TEXT (read from the
+ * in-game files that install.js unpacked — nothing hits the network here).
+ * zvm.js is a UMD bundle that assigns window.ZVM; glkapi.js is a classic
+ * script whose top-level `var GlkClass` becomes a window global. Injected as
+ * inline classic scripts, which run synchronously; cached on window so
+ * re-launching doesn't re-inject.
+ */
+export function installVendor(glkapiSource, zvmSource) {
+    const win = getWin();
+    if (!win.ZVM || !win.GlkClass) {
+        injectSource("arcade-vendor-glkapi", glkapiSource);
+        injectSource("arcade-vendor-zvm", zvmSource);
+    }
+    if (!win.ZVM)
+        throw new Error("zvm.js ran but window.ZVM is missing.");
+    if (!win.GlkClass)
+        throw new Error("glkapi.js ran but window.GlkClass is missing.");
+    return { ZVM: win.ZVM, GlkClass: win.GlkClass };
+}
+/** Decode a base64 story file to raw bytes. 0 GB. */
+export function base64ToBytes(b64) {
+    const binary = getWin().atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++)
+        bytes[i] = binary.charCodeAt(i);
+    return bytes;
+}
+//# sourceMappingURL=realm.js.map
