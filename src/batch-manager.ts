@@ -57,6 +57,8 @@ import {
  *   --spendFraction 0.5   buy/upgrade only when cost ≤ this fraction of cash
  *   --prefix batch        purchased server name prefix
  *   --buy true            set false to disable purchasing entirely
+ *   --backdoor true       install backdoors via Singularity (never the
+ *                         World Daemon — that backdoor ends the BitNode)
  *   --logLevel 2          0=ERROR 1=WARNING 2=INFO 3=VERBOSE 4=DEBUG
  *
  * Design: docs/superpowers/specs/2026-07-05-hwgw-batcher-design.md
@@ -64,6 +66,8 @@ import {
 
 const CONTROLLER = "batch-controller.js";
 const WORKERS = ["batch-hack.js", "batch-grow.js", "batch-weaken.js"];
+/** NEVER auto-backdoor: backdooring the World Daemon ENDS THE BITNODE. */
+const WORLD_DAEMON = "w0r1d_d43m0n";
 
 interface Config {
   homeReserve: number;
@@ -91,10 +95,12 @@ export async function main(ns: NS): Promise<void> {
     ["spendFraction", 0.5],
     ["prefix", "batch"],
     ["buy", true],
+    ["backdoor", true],
     ["logLevel", LogLevel.INFO],
   ]);
   const interval = flags.interval as number;
   const buy = flags.buy as boolean;
+  const wantBackdoor = flags.backdoor as boolean;
   const cfg: Config = {
     homeReserve: flags.homeReserve as number,
     homeMaxPct: flags.homeMaxPct as number,
@@ -109,6 +115,17 @@ export async function main(ns: NS): Promise<void> {
 
   const log: ILogger = new OtlpLogger(ns, { level: cfg.logLevel });
   const otel = log; // spans/metrics ride the ILogger interface (ns.telemetry underneath)
+
+  // Backdooring needs Singularity (SF-4) — feature-detect with one cheap call.
+  let canBackdoor = false;
+  if (wantBackdoor) {
+    try {
+      ns.singularity.getCurrentServer();
+      canBackdoor = true;
+    } catch {
+      log.log("Singularity (SF-4) unavailable — skipping auto-backdoor.", LogLevel.VERBOSE);
+    }
+  }
 
   const controllerRam = ns.getScriptRam(CONTROLLER);
   const rams: WorkerRams = {
@@ -136,9 +153,14 @@ export async function main(ns: NS): Promise<void> {
     const passSpan = otel.traces.startSpan("batch-manager.pass", { attributes: { pass: passNum, firstPass } });
 
     // 1) Walk + root (cloud servers merged in — they may not be in the scan).
+    //    Paths from home are kept for Singularity backdoor navigation.
     const walkSpan = otel.traces.startSpan("walk-root", { parent: passSpan });
     const servers: string[] = [];
-    walkServers(ns, (node) => void servers.push(node.hostname));
+    const paths = new Map<string, string[]>();
+    walkServers(ns, (node) => {
+      servers.push(node.hostname);
+      paths.set(node.hostname, node.path);
+    });
     const known = new Set(servers);
     for (const host of ns.cloud.getServerNames()) {
       if (!known.has(host)) servers.push(host);
@@ -209,10 +231,77 @@ export async function main(ns: NS): Promise<void> {
       otel.traces.endSpan(buySpan);
     }
 
+    // 5) Backdoor every eligible server (NEVER the World Daemon). Blocks
+    //    ~hack time per install, so it runs after everything else in the pass.
+    if (canBackdoor) {
+      const backdoorSpan = otel.traces.startSpan("backdoor", { parent: passSpan });
+      const installed = await installBackdoors(ns, paths, log);
+      if (installed > 0) log.log(`Installed ${installed} backdoor(s) this pass.`, LogLevel.INFO);
+      otel.traces.endSpan(backdoorSpan, { attributes: { installed } });
+    }
+
     otel.traces.endSpan(passSpan, { attributes: { rooted, batchers: assignments.length } });
     firstPass = false;
     await ns.sleep(interval);
   }
+}
+
+/**
+ * Install backdoors via Singularity on every eligible server: rooted, hacking
+ * level met, not already backdoored, not player-owned — and NEVER the World
+ * Daemon, whose backdoor ends the BitNode (that click stays manual). For each
+ * one we walk the network path from home with singularity.connect hop-by-hop,
+ * run installBackdoor (which awaits ~the hack time), then return to home.
+ * Per-server try/catch so one failure can't abort the rest.
+ */
+async function installBackdoors(ns: NS, paths: Map<string, string[]>, log: ILogger): Promise<number> {
+  const myLevel = ns.getHackingLevel();
+  let installed = 0;
+
+  for (const [host, path] of paths) {
+    if (host === "home" || host === WORLD_DAEMON) continue;
+
+    let server;
+    try {
+      server = ns.getServer(host);
+    } catch (err) {
+      log.log(`backdoor: getServer(${host}) failed: ${String(err)}`, LogLevel.DEBUG);
+      continue;
+    }
+    if (server.purchasedByPlayer) continue; // home / cloud — can't backdoor
+    if (!server.hasAdminRights) continue; // need root first
+    if (server.backdoorInstalled) continue; // already done
+    if ((server.requiredHackingSkill ?? 0) > myLevel) continue; // level too low
+
+    try {
+      // Navigate home -> ... -> host. path[0] is "home"; connect each hop.
+      ns.singularity.connect("home");
+      let reached = true;
+      for (let i = 1; i < path.length; i++) {
+        if (!ns.singularity.connect(path[i])) {
+          log.log(`backdoor: connect to ${path[i]} failed (path to ${host}).`, LogLevel.WARNING);
+          reached = false;
+          break;
+        }
+      }
+      if (!reached) continue;
+
+      log.log(`Backdooring ${host} (ETA ${ns.format.time(ns.getHackTime(host))})...`, LogLevel.INFO);
+      await ns.singularity.installBackdoor();
+      installed++;
+      log.log(`Backdoor installed on ${host}.`, LogLevel.INFO);
+    } catch (err) {
+      log.log(`backdoor failed on ${host}: ${String(err)}`, LogLevel.WARNING);
+    } finally {
+      try {
+        ns.singularity.connect("home"); // always return home so nothing else is disrupted
+      } catch {
+        /* ignore — nothing we can do */
+      }
+    }
+  }
+
+  return installed;
 }
 
 /** Open what ports we can, then NUKE if that's enough (same as auto-hack.js). */
