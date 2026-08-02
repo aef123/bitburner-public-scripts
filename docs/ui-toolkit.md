@@ -1,6 +1,6 @@
 # The in-game UI toolkit
 
-`ui/lib/dom.ts` · `ui/lib/nav.ts` · `ui/reset.ts`
+`ui/lib/dom.ts` · `ui/lib/nav.ts`
 
 Bitburner scripts run as ES modules inside the game's own browser realm. That means a script can
 reach the real DOM, mount real React components into the running game, and add windows the game
@@ -98,8 +98,9 @@ export async function main(ns: NS): Promise<void> {
 **Register `ns.atExit(() => unmountPanel(id))` before your loop.** Killing the script is how a user
 closes your window, and without the hook the panel stays on screen with nothing driving it.
 
-`UI_TAG` is what makes cleanup possible without a registry — `ui/reset.js` sweeps for the attribute
-and removes whatever it finds, so it can clean up after a script that crashed.
+`UI_TAG` is what makes cleanup possible without a registry — `removeAllUi()` sweeps for the
+attribute and removes whatever it finds, so it can clean up after a script that crashed before its
+`atExit` hook ever ran.
 
 ## nav.ts — driving the game's own sidebar
 
@@ -127,22 +128,24 @@ palette still offers them, and navigation reports failure if the page is genuine
 Programmatic `.click()` works on hidden elements: React 17 listens at the root, so the dispatched
 event bubbles from any node still in the DOM.
 
-## ui/reset.js — the undo button
+## Recovering from a crash
 
+A UI script that dies without running `atExit` leaves its panel on screen with nothing driving it.
+`removeAllUi()` is the way out — a two-line script, or paste it into one you already have:
+
+```ts
+import { removeAllUi } from "ui/lib/dom";
+ns.tprint(`removed ${removeAllUi()} nodes`);
 ```
-run ui/reset.js
-```
 
-1. Kills every running `ui/*` script except itself, so their `atExit` hooks clean up.
-2. Sweeps the DOM for anything carrying `UI_TAG` and removes it.
-3. Restores a theme backup from the retired skinning era if one exists.
-
-This is the recovery path when a UI script dies badly and leaves something on screen.
+Kill the `ui/*` scripts first so the well-behaved ones clean up after themselves; this only has to
+catch the stragglers. It works by attribute, not by a registry, which is exactly why it can clean up
+after a script that is already gone.
 
 ## The windows built on this
 
-See [scripts-ui.md](scripts-ui.md) — `ui/augs.js`, `factions.js`, `ui/palette.js`.
+See [scripts-ui.md](scripts-ui.md) — `ui/palette.js`, `factions.js`, `ui/augs.js`.
 
 ## See also
 
-- [servers-and-batching.md](servers-and-batching.md) — the same static-analysis quirk at 2 GB scale
+- [network.md](network.md) — the same static-analysis quirk at 2 GB scale

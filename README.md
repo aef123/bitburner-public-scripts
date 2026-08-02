@@ -3,14 +3,17 @@
 General-purpose tooling for [Bitburner](https://github.com/bitburner-official/bitburner-src),
 written in TypeScript with full intellisense, automatic build, and automatic push into the game.
 
-Three things live here:
+This is the reusable half of my Bitburner setup — the parts that aren't tied to how I personally
+play. Three things live here:
 
-- **Scripts you run** — hacking orchestrators, batch managers, gang tools, faction grinders.
-- **Libraries you import** — logging, OpenTelemetry, port coordination, network walking, an
-  in-game React UI toolkit.
 - **[BitWire](docs/bitwire-game-api.md)** — a user-space Remote API that exposes the entire `ns`
-  API over JSON-RPC, so you can drive your game from Node, Python, or an editor extension. With a
-  typed client and a [working sample app](examples/bitwire-dashboard).
+  API over JSON-RPC, so you can drive your game from Node, Python, or an editor extension. No game
+  modifications. Ships with a typed client and a
+  [working sample app](examples/bitwire-dashboard). Start here; it's the most interesting thing in
+  the repo.
+- **Libraries you import** — logging, OpenTelemetry at zero script RAM, port coordination, network
+  walking, and a toolkit for mounting real React windows into the running game.
+- **Scripts you run** — three in-game windows, a contract solver, a metrics exporter, and Zork.
 
 Everything works on a **stock game**. A few scripts need Source-File 4 (Singularity) and say so.
 
@@ -57,50 +60,27 @@ For imports to work in both TypeScript at build time and Bitburner at runtime:
 
 ## Scripts
 
-### Making money
-
-| Script | | |
-|---|---|---|
-| `auto-hack.js` | Beginner orchestrator: roots, syncs, and spreads workers across multiple targets | [docs](docs/scripts-hacking.md) |
-| `batch-manager.js` | HWGW batching across the whole fleet. The serious one. | [docs](docs/scripts-hacking.md) |
-| `batch-controller.js` | One host, one target. Normally launched by the manager. | [docs](docs/scripts-hacking.md) |
-| `solve-contracts.js` | Solves every coding contract on the network. Skips unknown types rather than wasting tries. | [docs](docs/scripts-hacking.md) |
-| `share.js` | Trades hacking throughput for faction reputation. No SF-4. | [docs](docs/scripts-hacking.md) |
-
-Don't run `auto-hack` and `batch-manager` together — they compete for the same RAM.
-
-### Progression
-
-| Script | | |
-|---|---|---|
-| `factions.js` | Window: every faction, its requirements, your live progress, a Join button | SF-4 · [docs](docs/scripts-progression.md) |
-| `company-factions.js` | Grinds every megacorp faction, taking promotions as they're earned | SF-4 · [docs](docs/scripts-progression.md) |
-| `aug-grind.js` | A full augmentation run: rep, buy, NeuroFlux, home RAM, install | SF-4 · [docs](docs/scripts-progression.md) |
-| `bootstrap.js` | Post-augmentation restart: income, training, programs, crime | [docs](docs/scripts-hacking.md) |
-| `launcher.js` | Post-install relauncher, chained by `aug-grind` | [docs](docs/scripts-hacking.md) |
-| `list-crime-ev.js` | Crime planner: EV per second and the training needed for each success rate | [docs](docs/scripts-progression.md) |
-| `darknet-commands.js` | Manual runner for the `ns.dnet.*` API | [docs](docs/scripts-progression.md) |
-
-### Gang
-
-| Script | | |
-|---|---|---|
-| `gang-task.js` | Assign every member to one task. Validates the name first. | [docs](docs/scripts-gang.md) |
-| `gang-equip.js` | Buys all equipment for everyone, cheapest-first so a tight budget spreads evenly | [docs](docs/scripts-gang.md) |
-
-### Windows and utilities
+### In-game windows
 
 | Script | | |
 |---|---|---|
 | `ui/palette.js` | Ctrl+K fuzzy page-jump palette | [docs](docs/scripts-ui.md) |
+| `factions.js` | Every faction, its requirements, your live progress, a Join button | SF-4 · [docs](docs/scripts-ui.md) |
 | `ui/augs.js` | Augmentation marketplace, sorted by what you can actually get | SF-4 · [docs](docs/scripts-ui.md) |
-| `ui/reset.js` | Unloads everything the UI scripts did | [docs](docs/scripts-ui.md) |
-| `server-tree.js` | The network as a tree, with status per server | [docs](docs/scripts-hacking.md) |
-| `goto.js` | Find a server and print — or walk — the path to it | [docs](docs/scripts-hacking.md) |
-| `buy-cloud-servers.js` | Cloud server pricing table, and bulk purchase | [docs](docs/scripts-hacking.md) |
-| `metric-scraper.js` | Game-wide OpenTelemetry metrics for stock builds | [docs](docs/otel.md) |
-| `remoteLoggerReceiver.js` | Drains the shared log port into one window | [docs](docs/logging.md) |
+
+Real React components mounted into the game's own DOM, styled from your current theme. Kill the
+script to close the window.
+
+### Everything else
+
+| Script | | |
+|---|---|---|
+| `solve-contracts.js` | Solves every coding contract on the network. Skips unknown types rather than wasting tries. | [docs](docs/scripts.md) |
+| `metric-scraper.js` | Game-wide OpenTelemetry metrics for stock builds | [docs](docs/scripts.md) |
+| `remoteApi/remote-api.js` | BitWire — the whole `ns` API over JSON-RPC | [docs](docs/bitwire-game-api.md) |
+| `remoteLoggerReceiver.js` | Drains the shared log port into one window | [docs](docs/scripts.md) |
 | `arcade/arcade.js` | Zork I–III in-game. Self-contained, no CDN. | [docs](src/arcade/README.md) |
+| `allExamples.js` | Worked examples for the shared libraries | [docs](docs/scripts.md) |
 
 ---
 
@@ -116,10 +96,10 @@ Don't run `auto-hack` and `batch-manager` together — they compete for the same
 | `shared/MutexLock.ts` | A cooperative mutex over a Netscript port | [docs](docs/coordination.md) |
 | `shared/controller/ExecutionController.ts` | Runtime feature flags any script can read | [docs](docs/coordination.md) |
 | `shared/scriptRunner.ts` | Run a script with a RAM check; optionally wait for it | [docs](docs/coordination.md) |
-| `shared/serverWalker.ts` | Four shapes of the same breadth-first network walk | [docs](docs/servers-and-batching.md) |
-| `shared/batchMath.ts` | HWGW thread and RAM math | [docs](docs/servers-and-batching.md) |
+| `shared/serverWalker.ts` | Four shapes of the same breadth-first network walk | [docs](docs/network.md) |
 | `ui/lib/dom.ts` | The one file that touches the browser realm | [docs](docs/ui-toolkit.md) |
 | `ui/lib/nav.ts` | Driving the game's own sidebar | [docs](docs/ui-toolkit.md) |
+| `ui/lib/augs-data.ts` | Augmentation snapshot layer behind `ui/augs.js` | [docs](docs/scripts-ui.md) |
 
 Write against `ILogger`, not a concrete logger. That is what lets a script swap a tail logger for an
 OpenTelemetry one without an edit.

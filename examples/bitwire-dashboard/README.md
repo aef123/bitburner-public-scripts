@@ -17,9 +17,9 @@ Bitburner — live over BitWire   every 1000ms
   Processes  3 on home
 
   PID     THREADS  SCRIPT
-  31          240  hgw-worker.js
-  44           64  share-worker.js
-  12            1  batch-manager.js
+  31            1  arcade/arcade.js
+  44            1  remoteApi/remote-api.js
+  12            1  solve-contracts.js
 
   Ctrl-C to stop
 ```

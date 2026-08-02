@@ -173,4 +173,4 @@ Steam/Electron builds and self-hosted copies send different origins. Add whichev
 ## See also
 
 - [logging.md](logging.md) — the `ILogger` interface both share
-- [scripts-hacking.md](scripts-hacking.md) — the scripts worth instrumenting first
+- [scripts.md](scripts.md) — `metric-scraper.js`, the turnkey exporter

@@ -84,7 +84,7 @@ in one output window.
 ```ts
 import { RemoteLogger } from "shared/remoteLogger";
 
-const log = RemoteLogger.CreateLogger(ns, LogLevel.INFO, false, "batch-manager");
+const log = RemoteLogger.CreateLogger(ns, LogLevel.INFO, false, "metric-scraper");
 log.log("bought Formulas.exe for $5.000b", LogLevel.INFO);
 ```
 

@@ -97,7 +97,7 @@ new flag means an edit in two places: the enum here, and the `if` in the script 
 ```ts
 import { ScriptRunner } from "shared/scriptRunner";
 
-const runner = new ScriptRunner(ns, "hgw-worker.js", log);
+const runner = new ScriptRunner(ns, "worker.js", log);
 
 const pid = runner.run(64, ["n00dles"]);           // -1 if it won't fit
 const ok = await runner.runAndWait(1, ["--once"]); // false if it never started
