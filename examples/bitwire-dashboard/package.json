@@ -1,0 +1,23 @@
+{
+  "name": "bitwire-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sample BitWire app: listens for the game to dial in, then drives a live terminal dashboard over the ns API.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "npm run build && node dist/main.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "bitburner-bitwire-client": "file:../../sdk"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.6.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

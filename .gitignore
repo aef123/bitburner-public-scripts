@@ -102,3 +102,8 @@ dist
 
 # TernJS port file
 .tern-port
+
+# Build output. out/arcade is the exception: the arcade is committed prebuilt
+# so it can be fetched without a toolchain (see src/arcade/README.md).
+/out/*
+!/out/arcade/

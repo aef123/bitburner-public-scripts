@@ -1,0 +1,15 @@
+{
+  // Typecheck-only project covering the tests as well as the sources. The publish build
+  // (tsconfig.json) deliberately excludes test/ so nothing under it can reach dist/.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false
+    // No `rootDir`. `test/wire-contract.test.ts` deliberately reaches across the package boundary
+    // into ../../src/remoteApi/lib to prove the hand-copied protocol and reviver have not
+    // drifted from the game's originals. That import exists ONLY in a test, which the publish
+    // build (tsconfig.json) excludes, so nothing under src/ can reach dist/.
+  },
+  "include": ["src/**/*", "test/**/*"]
+}
