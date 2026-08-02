@@ -61,11 +61,33 @@ in this repo. Re-syncing later should be a plain `diff`, not a merge. The comple
 permitted edits:
 
 1. `sdk/package.json` — drop the `generate` and `check:generated` scripts. They invoke
-   `../tools/gen-sdk.mjs`, which is not coming across. Everything else, including the `ws`
-   dependency and the `build`/`typecheck`/`test` scripts, is unchanged.
-2. `sdk/README.md` — repoint links that referenced upstream design specs at the docs written here.
+   `../tools/gen-sdk.mjs`, which is not coming across. Add `fix-esm-extensions.mjs` to `build`.
+   Everything else, including the `ws` dependency, is unchanged.
+2. `sdk/README.md` — repoint links that referenced upstream design specs at the docs written here,
+   and replace the regeneration section (there is no generator here) with how to refresh the
+   generated files by copying, plus the `game.call()` escape hatch for fork-only namespaces.
+3. `sdk/scripts/fix-esm-extensions.mjs` — **new file, added during implementation.** See below.
 
-Nothing else is touched. Where an upstream file's header comment names tooling that lives only
+Nothing else is touched. `sdk/src/`, `sdk/test/`, and every file under `src/` are byte-identical.
+
+### The one unplanned addition
+
+The SDK as copied **could not be loaded by Node at all**. It declares `"type": "module"` but
+compiles with `"moduleResolution": "Bundler"`, which permits extensionless relative specifiers and
+emits them verbatim. Node's ESM resolver does not do extension search, so the first real `import`
+of `dist/index.js` throws `ERR_MODULE_NOT_FOUND`. The emitted `.d.ts` files carry the same
+specifiers, so a consumer on `moduleResolution: NodeNext` also silently loses every type and sees
+only implicit-`any` errors in its own code.
+
+This survived upstream because the test suite runs under Vitest, which resolves like a bundler, and
+the single consumer example is typechecked but never executed — its own header says so. Nothing in
+that loop ever asks Node to load `dist/`. The sample app built here is the first thing that does.
+
+The post-build rewrite was chosen over the more correct fix (`moduleResolution: NodeNext` plus a
+`.js` suffix on every relative import across `src/`) specifically to preserve the fidelity rule.
+If that rule is ever dropped, take the correct fix instead.
+
+Where an upstream file's header comment names tooling that lives only
 upstream (`tools/gen-paths.mjs --check`, the `NetscriptDefinitions.snapshot.d.ts` diff), the
 comment stays as written and `docs/bitwire-game-api.md` explains that the generator lives in the
 private repo.

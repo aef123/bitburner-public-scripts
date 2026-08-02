@@ -1,81 +1,203 @@
-# Bitburner-Scripts
+# Bitburner Utility Scripts
 
-This repository contains some general purpose utility scripts I've built for the game BitBurner. It also shows how you can code for BitBurner using an external editor in TypeScript with full intellisense, automatic build, and automatic push of the files to BitBurner. 
+General-purpose tooling for [Bitburner](https://github.com/bitburner-official/bitburner-src),
+written in TypeScript with full intellisense, automatic build, and automatic push into the game.
 
-## Configuration
+Three things live here:
 
-### Prerequisite
-* Node
-* TypeScript
-  * npm install typescript
-* BitBurner Game
-* A good intellisense capable editor for authoring scripts
-    * I recommend VS Code
+- **Scripts you run** — hacking orchestrators, batch managers, gang tools, faction grinders.
+- **Libraries you import** — logging, OpenTelemetry, port coordination, network walking, an
+  in-game React UI toolkit.
+- **[BitWire](docs/bitwire-game-api.md)** — a user-space Remote API that exposes the entire `ns`
+  API over JSON-RPC, so you can drive your game from Node, Python, or an editor extension. With a
+  typed client and a [working sample app](examples/bitwire-dashboard).
 
-### Setup
-The following instructions assume you are using Windows. 
+Everything works on a **stock game**. A few scripts need Source-File 4 (Singularity) and say so.
 
-1) From a new command prompt run 'startBuildWatcher.cmd'
+Full documentation: **[docs/](docs/README.md)**
 
-This will give errors the first time saying that NetScriptDefinitions could not be found. This is fine. The definitions will be pulled down shortly.
+---
 
-2) From a new command prompt run 'startFileSync.cmd'
+## Setup
 
-Take note of the port it's running on. It should be 12525, unless you've change the prot in filesync.json
+**Prerequisites:** Node, and Bitburner. VS Code or another intellisense-capable editor is strongly
+recommended.
 
-3) From within bit-burner, go to Options->Remote API. Enter the port from step 2 and hit connect.
+These instructions assume Windows.
 
-Assuming everything above is set up correctly, the following should happen.
+1. `npm install`
+2. From a new command prompt, run **`startBuildWatcher.cmd`**. It will error the first time saying
+   `NetScriptDefinitions` is missing. That is expected — the definitions arrive in step 4.
+3. From another command prompt, run **`startFileSync.cmd`**. Note the port; it should be **12525**
+   unless you changed `filesync.json`.
+4. In Bitburner, go to **Options → Remote API**, enter that port, and hit Connect.
 
-* Remote API Status will go to Online
-* NetScriptDefinitions.d.ts will be created in the root of the bitburner-scripts folder
-* The scripts in the 'src/' folder will be compiled to .js files in the 'out/' folder
-* The scripts in 'out/' will get pushed to the game
+If that worked:
 
-You can now run any of the published scripts within the game.
+- Remote API Status goes to **Online**
+- `NetScriptDefinitions.d.ts` appears in the repo root
+- `src/` compiles to `out/`
+- `out/` is pushed into the game
 
-### Imports
-To enable imports to work across both Typescript at build time, and execution within BitBurner you need to do the following:
+You can now `run` any of the scripts below.
 
-* Do not include file extensions on your import lines. 
-* When referencing NetScriptDefinitions, do so via the path relative to the script which is importing it '../../NetScriptDefinitions.d.ts'
-* When referencing any other script on an import, do so with the full path from the root. 
+> BitWire uses port **12526**, deliberately not 12525. Filesync owns 12525 and the two would fight
+> over the connection.
+
+### Import rules
+
+For imports to work in both TypeScript at build time and Bitburner at runtime:
+
+- **No file extensions** on import lines.
+- Reference `NetScriptDefinitions` by path **relative to the importing script**
+  (`../../NetScriptDefinitions.d.ts`).
+- Reference everything else by **full path from `src/`** (`shared/logger`, `ui/lib/dom`).
+
+---
+
+## Scripts
+
+### Making money
+
+| Script | | |
+|---|---|---|
+| `auto-hack.js` | Beginner orchestrator: roots, syncs, and spreads workers across multiple targets | [docs](docs/scripts-hacking.md) |
+| `batch-manager.js` | HWGW batching across the whole fleet. The serious one. | [docs](docs/scripts-hacking.md) |
+| `batch-controller.js` | One host, one target. Normally launched by the manager. | [docs](docs/scripts-hacking.md) |
+| `solve-contracts.js` | Solves every coding contract on the network. Skips unknown types rather than wasting tries. | [docs](docs/scripts-hacking.md) |
+| `share.js` | Trades hacking throughput for faction reputation. No SF-4. | [docs](docs/scripts-hacking.md) |
+
+Don't run `auto-hack` and `batch-manager` together — they compete for the same RAM.
+
+### Progression
+
+| Script | | |
+|---|---|---|
+| `factions.js` | Window: every faction, its requirements, your live progress, a Join button | SF-4 · [docs](docs/scripts-progression.md) |
+| `company-factions.js` | Grinds every megacorp faction, taking promotions as they're earned | SF-4 · [docs](docs/scripts-progression.md) |
+| `aug-grind.js` | A full augmentation run: rep, buy, NeuroFlux, home RAM, install | SF-4 · [docs](docs/scripts-progression.md) |
+| `bootstrap.js` | Post-augmentation restart: income, training, programs, crime | [docs](docs/scripts-hacking.md) |
+| `launcher.js` | Post-install relauncher, chained by `aug-grind` | [docs](docs/scripts-hacking.md) |
+| `list-crime-ev.js` | Crime planner: EV per second and the training needed for each success rate | [docs](docs/scripts-progression.md) |
+| `darknet-commands.js` | Manual runner for the `ns.dnet.*` API | [docs](docs/scripts-progression.md) |
+
+### Gang
+
+| Script | | |
+|---|---|---|
+| `gang-task.js` | Assign every member to one task. Validates the name first. | [docs](docs/scripts-gang.md) |
+| `gang-equip.js` | Buys all equipment for everyone, cheapest-first so a tight budget spreads evenly | [docs](docs/scripts-gang.md) |
+
+### Windows and utilities
+
+| Script | | |
+|---|---|---|
+| `ui/palette.js` | Ctrl+K fuzzy page-jump palette | [docs](docs/scripts-ui.md) |
+| `ui/augs.js` | Augmentation marketplace, sorted by what you can actually get | SF-4 · [docs](docs/scripts-ui.md) |
+| `ui/reset.js` | Unloads everything the UI scripts did | [docs](docs/scripts-ui.md) |
+| `server-tree.js` | The network as a tree, with status per server | [docs](docs/scripts-hacking.md) |
+| `goto.js` | Find a server and print — or walk — the path to it | [docs](docs/scripts-hacking.md) |
+| `buy-cloud-servers.js` | Cloud server pricing table, and bulk purchase | [docs](docs/scripts-hacking.md) |
+| `metric-scraper.js` | Game-wide OpenTelemetry metrics for stock builds | [docs](docs/otel.md) |
+| `remoteLoggerReceiver.js` | Drains the shared log port into one window | [docs](docs/logging.md) |
+| `arcade/arcade.js` | Zork I–III in-game. Self-contained, no CDN. | [docs](src/arcade/README.md) |
+
+---
 
 ## Libraries
 
-Below are the list of libraries and what they are used for.
+| Module | | |
+|---|---|---|
+| `shared/logger.ts` | `ILogger`, `LogLevel`, `Logger`, `NullLogger`, and the metrics/traces interfaces | [docs](docs/logging.md) |
+| `shared/remoteLogger.ts` | Logging to a shared port so many scripts land in one window | [docs](docs/logging.md) |
+| `shared/otlpLogger.ts` | `ILogger` over OpenTelemetry. Engine or stock — it picks. | [docs](docs/otel.md) |
+| `shared/otlpClient.ts` | Pure user-space OTLP/JSON exporter. Zero script RAM. | [docs](docs/otel.md) |
+| `shared/PortType.ts` | Every port number this repo claims. Add yours before you use it. | [docs](docs/coordination.md) |
+| `shared/MutexLock.ts` | A cooperative mutex over a Netscript port | [docs](docs/coordination.md) |
+| `shared/controller/ExecutionController.ts` | Runtime feature flags any script can read | [docs](docs/coordination.md) |
+| `shared/scriptRunner.ts` | Run a script with a RAM check; optionally wait for it | [docs](docs/coordination.md) |
+| `shared/serverWalker.ts` | Four shapes of the same breadth-first network walk | [docs](docs/servers-and-batching.md) |
+| `shared/batchMath.ts` | HWGW thread and RAM math | [docs](docs/servers-and-batching.md) |
+| `ui/lib/dom.ts` | The one file that touches the browser realm | [docs](docs/ui-toolkit.md) |
+| `ui/lib/nav.ts` | Driving the game's own sidebar | [docs](docs/ui-toolkit.md) |
 
-### PortType.ts
-Constants for defining what Netscript Ports are used for scripts. Enables you to more easily keep track of what ports to use across different scripts without stomping on each other.
+Write against `ILogger`, not a concrete logger. That is what lets a script swap a tail logger for an
+OpenTelemetry one without an edit.
 
-### logger.ts
+---
 
-Contains a simple logging library. This provides an easy abstraction for logging within scripts with support for changing the logging level to make your script output either more or less verbose.
+## BitWire
 
-I highly recommend that you only pass around the logging library via the ILogger interface. This way you can implement your own customer loggers and have them used from your scripts without needing to reinstrument all your scripts.
+A user-space Remote API. One in-game script exposes the **entire `ns` API** over JSON-RPC 2.0 — no
+game modifications.
 
-### remoteLogger.ts
+**The game dials you.** A browser cannot listen on a port, so the in-game script is the WebSocket
+*client* and your tool is the *server*. There is no `connect()` on your side; you bind a port and
+wait.
 
-This contains a logger which writes to a common Netscript Port. It also includes a class that reads the remote logs. If you run 'remoteLoggerReceiver.js', it will start up an instance of RemoteLogReader and continually drain the logs and write them to the output window for the remoteLoggerReceiver script.
+```
+run remoteApi/remote-api.js
+```
 
-The intent of this is that you can have multiple scripts running and emitting logs, but have those logs be centralized into the output for a single script (remoteLoggerReceiver script). As a way to see common information without cluttering up the terminal.
+It mints a token on first run and prints it once. The token never crosses the wire — only an HMAC
+of a per-connection nonce does.
 
-I use this pretty much exclusively to log when one of my scripts purchase something. I was constantly trying to figure out what my money was getting spent on, as I have scripts that automate stuff like purchasing Sleeve augmentations, purchasing and upgrading hacknet servers, upgrading home server, etc. I would have to click through all those scripts to see which one was spending my money.
+| | |
+|---|---|
+| `src/remoteApi/` | The game side. Protocol, sentinels, guard tables, RAM ratchet. [docs](docs/bitwire-game-api.md) |
+| `sdk/` | `bitburner-bitwire-client` — the typed Node client. [docs](docs/bitwire-sdk.md) |
+| `examples/bitwire-dashboard/` | A live terminal dashboard. Start here. [README](examples/bitwire-dashboard/README.md) |
 
-By logging all purchases via the RemoteLogger, I can now see all spends from all scripts in a single output window.
+```ts
+const bw = await BitWire.listen({ port: 12526, token: process.env.BB_TOKEN! });
+const game = await bw.waitForGame();
 
-### MutexLock.ts
+const money = await game.ns.getServerMoneyAvailable("n00dles");
 
-Contains a Mutex class to enable you protect resources across scripts. This is used in the ExecutionController to guard against more than one script accesing the shared Netscript Port at the same time. Can be used for any scenario where you only want 1 script to be able to perform a given action at a time.
+const dash = await game.every(1000, {
+  player: (ns) => ns.getPlayer(),
+  home:   (ns) => ns.getServerMoneyAvailable("home"),
+}, { dedupe: true });
+dash.on("tick", (t) => console.log(t.values.player.skills.hacking, t.values.home));
+```
 
-### ExecutionController.ts
+Build and run the sample:
 
-Class which allows you to read/write flags to a Netscript Port which are visibile to all scripts no matter what server they are running on. 
+```bash
+npm --prefix sdk install && npm --prefix sdk run build
+cd examples/bitwire-dashboard && npm install && BB_TOKEN=<token> npm start
+```
 
-I use them for turning on/off functionality in scripts. For example, if I want to pause any upgrading of my Hacknet servers by my automated script, I block that functionality behind a flag. I can then set the flag as appropriate to have the script either stop or resume making purchases.
+BitWire grants access to `ns` — it does **not** unlock Source-Files. Without SF-4, `singularity.*`
+throws in-game and arrives as a `-32000` carrying the game's own message.
 
-If you run 'run shared/controller/ExecutionController.js' it will present you a prompt for which flag to set or unset. Add any new flags you need to the OperationType enum.
+---
 
-### scriptRunner.ts
+## Repository layout
 
-Class for running scripts, and enables blocking until script execution is complete.
+```
+src/            in-game TypeScript → out/ → synced to the game
+  shared/       libraries
+  ui/           in-game React windows
+  remoteApi/    BitWire, game side
+  arcade/       Zork
+sdk/            bitburner-bitwire-client (standalone npm package)
+examples/       runnable sample apps
+docs/           documentation
+out/            build output (gitignored, except out/arcade)
+```
+
+`out/arcade` is committed prebuilt on purpose, so the arcade can be fetched without a toolchain.
+
+## Tests
+
+```bash
+npm --prefix sdk test          # 153 tests, no game and no network needed
+```
+
+`sdk/test/wire-contract.test.ts` reaches across into `src/remoteApi/lib/` and proves both halves of
+BitWire still agree on the error table, the sentinels, and the encode/decode round trip.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
