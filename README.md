@@ -23,29 +23,42 @@ Full documentation: **[docs/](docs/README.md)**
 
 ## Setup
 
-**Prerequisites:** Node, and Bitburner. VS Code or another intellisense-capable editor is strongly
-recommended.
+**Prerequisites:** Node 18+, and Bitburner. VS Code or another intellisense-capable editor is
+strongly recommended.
 
-These instructions assume Windows.
+```bash
+npm install
+```
 
-1. `npm install`
-2. From a new command prompt, run **`startBuildWatcher.cmd`**. It will error the first time saying
-   `NetScriptDefinitions` is missing. That is expected — the definitions arrive in step 4.
-3. From another command prompt, run **`startFileSync.cmd`**. Note the port; it should be **12525**
-   unless you changed `filesync.json`.
-4. In Bitburner, go to **Options → Remote API**, enter that port, and hit Connect.
+Then run two long-lived processes, each in its own terminal:
 
-If that worked:
+| | Cross-platform | Windows shortcut |
+|---|---|---|
+| Compile `src/` → `out/` on every save | `npm run watch` | `startBuildWatcher.cmd` |
+| Push `out/` into the running game | `npm run sync` | `startFileSync.cmd` |
+
+Finally, in Bitburner go to **Options → Remote API**, enter **12525**, and hit Connect.
+
+If it worked:
 
 - Remote API Status goes to **Online**
-- `NetScriptDefinitions.d.ts` appears in the repo root
 - `src/` compiles to `out/`
 - `out/` is pushed into the game
+- `NetScriptDefinitions.d.ts` in the repo root is refreshed from your build
 
 You can now `run` any of the scripts below.
 
-> BitWire uses port **12526**, deliberately not 12525. Filesync owns 12525 and the two would fight
-> over the connection.
+Configuration lives in [`filesync.json`](filesync.json) — the port, the `out/` folder it watches,
+and `allowedFiletypes: [".js"]`, which is load-bearing: it means a `.txt` in the game is never
+pulled back into the repo, so BitWire's token file cannot leak into your git history.
+
+> **Two ports, deliberately different.** Filesync owns **12525**. BitWire uses **12526**. Sharing
+> one would make them fight over the connection.
+
+> **The committed `NetScriptDefinitions.d.ts` is from a forked build**, so it declares a few things
+> stock Bitburner doesn't. Filesync overwrites it with whatever your game exposes, and nothing here
+> breaks either way — no script imports a fork-only type. (`shared/otlpLogger.ts` declares the one
+> it needs locally and feature-detects at runtime, precisely so that this stays true.)
 
 ### Import rules
 

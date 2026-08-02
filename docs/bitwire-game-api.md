@@ -31,7 +31,7 @@ run remoteApi/remote-api.js
 On first run it mints a 32-hex-char token from `crypto.getRandomValues`, writes it to
 `home:remote-api.token.txt`, and `tprint`s it **once**. That token is the shared secret.
 
-The token cannot leak into your repo: `filesync.json` only syncs `.js`, so a `.txt` is never pulled
+The token cannot leak into your repo: [`filesync.json`](../filesync.json) only syncs `.js`, so a `.txt` is never pulled
 back.
 
 | Flag | Default | |
