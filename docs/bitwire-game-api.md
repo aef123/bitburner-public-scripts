@@ -1,24 +1,23 @@
-# BitWire — the in-game Remote API
+# BitWire: the in-game Remote API
 
 `src/remoteApi/`
 
 A user-space Remote API for Bitburner. One in-game script exposes the **entire `ns` API** over
-JSON-RPC 2.0, so you can drive your game from Node, Python, an editor extension, or anything else
-that speaks WebSocket. No game modifications.
+JSON-RPC 2.0 to any peer that speaks WebSocket, including Node, Python, and editor extensions. The
+game itself is not modified.
 
 For the typed Node client, see [bitwire-sdk.md](bitwire-sdk.md). For a working program, see
 [`examples/bitwire-dashboard`](../examples/bitwire-dashboard).
 
 ## The game dials you
 
-A browser cannot listen on a port. So the direction is forced, not chosen:
+A browser cannot listen on a port, so the direction is fixed:
 
 > **The in-game script is the WebSocket *client*. Your tool is the *server*.**
 
-Everything surprising about this API follows from that one fact. There is no `connect()` on your
-side — you bind a port and wait. There is no reconnect loop on your side either; the backoff lives
-in the game script. And there is exactly one game per listener: this is not a relay, and a second
-connection is closed with 1013.
+The rest of the API follows from that fact. The peer side has no `connect()`: it binds a port and
+waits. The peer side has no reconnect loop either, because the backoff lives in the game script. One
+listener serves exactly one game. This is not a relay, and a second connection is closed with 1013.
 
 ## Quick start
 
@@ -47,7 +46,7 @@ run remoteApi/remote-api.js --wss --url wss://relay.example:9443
 run remoteApi/remote-api.js --ram 1024
 ```
 
-Port **12526**, not 12525 — `filesync.json` owns 12525 and they would fight over the connection.
+Port **12526**, not 12525. `filesync.json` owns 12525, and the two would contend for the connection.
 
 ## The handshake
 
@@ -58,16 +57,21 @@ Port **12526**, not 12525 — `filesync.json` owns 12525 and they would fight ov
 3. The game answers with its pid, host, script, RAM state, BitNode, available namespaces, and its
    published `limits`.
 
-Version negotiation is a **list**, not a scalar — highest mutually supported wins. That is the one
-field which cannot be fixed additively later, since changing it *is* a breaking change to the frame
-that negotiates breaking changes.
+Version negotiation is a **list**, not a scalar. The highest mutually supported version wins. That
+field is the one that cannot be fixed additively later, because changing it *is* a breaking change
+to the frame that negotiates breaking changes.
 
-`plain` auth (token in cleartext) is only offered when the game's page context has no
-`crypto.subtle` — a self-hosted plain-HTTP deployment — and never alongside HMAC. **Refuse it by
-default.** The SDK does, and requires an explicit `allowPlain: true` to accept.
+`plain` auth (token in cleartext) is offered only when the game's page context has no
+`crypto.subtle`, which is a self-hosted plain-HTTP deployment, and it is never offered alongside
+HMAC.
 
-Honour exactly one `session.ready` per connection. Answering a second turns your side into a
-chosen-plaintext oracle over the token.
+**Refuse `plain` by default.** Accepting it puts the shared secret itself on the wire instead of an
+HMAC of a per-connection nonce. The SDK refuses it and requires an explicit `allowPlain: true` to
+accept.
+
+**Honour exactly one `session.ready` per connection.** Each answer returns
+`HMAC-SHA256(token, nonce)` for a nonce the other side chose, so answering repeated `session.ready`
+frames turns your side into a chosen-plaintext oracle over the token.
 
 ## Methods
 
@@ -76,7 +80,7 @@ chosen-plaintext oracle over the token.
 | `ns.call` | Call any ns function by dotted path: `{ path, args }` |
 | `ns.get` | Read a non-callable ns member (`args`, `pid`, `enums`) |
 | `ns.every` | Subscribe: run a list of calls on the game's timer, pushing `ns.tick` |
-| `cancel` | Cancel a request id or a subscription id — they share one namespace |
+| `cancel` | Cancel a request id or a subscription id; they share one namespace |
 | `keepalive` | `session.ping` / `session.pong`, both directions |
 
 A response is `{ id, result: { value, encoded?, elided? } }` or `{ id, error: { code, message, data? } }`.
@@ -87,7 +91,7 @@ pending request. Do not match it against one.
 ## The five sentinels
 
 JSON cannot carry everything `ns` returns. `JSON.stringify(Infinity)` is `null`, and a `Map`
-becomes `{}` — silently. So five values are encoded:
+becomes `{}`, both without any error. Five values are therefore encoded:
 
 | Value | On the wire |
 |---|---|
@@ -97,15 +101,15 @@ becomes `{}` — silently. So five values are encoded:
 | `ArrayBuffer` / TypedArray | `{"$bytes":"<base64>"}` |
 | An object that legitimately holds a sentinel key | `{"$raw":{…}}` |
 
-**The count is normative — exactly five.** A non-TypeScript client implements these and no others.
+**The count is normative: exactly five.** A non-TypeScript client implements these and no others.
 
-**`$raw` is not optional, and it must be unwrapped first.** A reviver that just tests `"$n" in v`
-corrupts any ns return value that genuinely has a `$n` key — and `ns.read` of a JSON file,
+**Unwrap `$raw` before testing for any other sentinel key.** A reviver that tests `"$n" in v` first
+corrupts any ns return value that genuinely has a `$n` key, and `ns.read` of a JSON file,
 `ns.getScriptLogs` of a script that prints JSON, and coding-contract `data` are all arbitrary
-user-controlled objects. Skipping `$raw` is a data-corruption bug that will not show up in testing.
+user-controlled objects. Skipping `$raw` corrupts data and does not surface in testing.
 
 Own-enumerable **functions** are dropped from the value and their paths listed in the `elided`
-sidecar, so you can tell "absent" from "was a function".
+sidecar, so a consumer can distinguish "absent" from "was a function".
 
 ## Blocking, unbounded, and unreachable paths
 
@@ -116,17 +120,16 @@ Three hand-maintained tables in `remoteApi/lib/paths.ts` guard the dispatcher:
   `data.use` names what to call instead. Includes `getPortHandle`, the `codingcontract.*` handle
   methods, `dnet.openCache`, and `singularity.getSaveData`.
 - **`blockingPaths`** and **`unboundedPaths`** → `-32006` when called inline without
-  `allowBlocking: true`. These are `weaken`, `grow`, `hack` and friends. Use `detach: true`
-  instead, which runs the call in a worker script and makes it genuinely cancellable via
+  `allowBlocking: true`. These are `weaken`, `grow`, `hack` and similar long-running calls. Use
+  `detach: true` instead: it runs the call in a worker script, which makes the call cancellable via
   `ns.kill(pid)`.
 
 Inside `ns.every`, blocking and unbounded paths are refused **outright**, with no `allowBlocking`
-escape. A timer firing `ns.weaken` every second is a channel-death machine and there is no
-legitimate use for it.
+escape. A timer firing `ns.weaken` every second exhausts the channel, so no override is provided.
 
 **Staleness in these tables is never a correctness failure.** A missing blocking path means an
-inline call stalls until its deadline — bad, survivable. A wrongly-listed one means a spurious
-`-32006` the peer works around. Latency and ergonomics, never truth.
+inline call stalls until its deadline. A wrongly-listed path means a spurious `-32006` that the peer
+works around. Both cost latency or ergonomics, never correctness.
 
 > The upstream repo derives `blockingPaths` from a Bitburner source checkout with a
 > `gen-paths.mjs --check` CI step. That generator is not part of this repo, so the tables here are
@@ -150,53 +153,53 @@ inline call stalls until its deadline — bad, survivable. A wrongly-listed one 
 | `-32006` `WOULD_BLOCK` | Inline blocking/unbounded call without `allowBlocking` |
 | `-32007` `LOST` | Detached worker vanished (prestige, kill, RAM eviction) or timed out |
 
-`-32000` is the one to handle in every real client. **BitWire grants access to `ns`; it does not
-unlock Source-Files.** Without SF-4 the whole `singularity.*` namespace throws in-game, and that
-throw arrives as `-32000` carrying the game's message. Handling it is the difference between a tool
-that runs on someone else's save and one that does not.
+**Handle `-32000` in every client.** BitWire grants access to `ns`; it does not unlock Source-Files.
+Without SF-4 the whole `singularity.*` namespace throws in-game, and that throw arrives as `-32000`
+carrying the game's message. A client that does not handle it fails on any save that lacks the
+Source-File.
 
-`-32004` is transient — back off and retry. Better: respect the published
-`limits.maxInboundPerSec` from the start instead of discovering it.
+`-32004` is transient. Back off and retry, and respect the published `limits.maxInboundPerSec` from
+the start rather than discovering the ceiling by hitting it.
 
 ## RAM
 
 `remote-api.js` allocates **8 GB flat** via `ns.ramOverride(8)` and grows from there to cover the
-peak of whatever the peer polls. Expect **tens of GB with many domains active** — 50–60 GB is
-normal when polling the `singularity.*` surface, whose reads are individually expensive. This is
-not a leak; it is the sum of the `ns` surface in use.
+peak of whatever the peer polls. With many domains active the total reaches **tens of GB**: 50–60 GB
+when polling the `singularity.*` surface, whose reads are individually expensive. The growth is not
+a leak. It is the sum of the `ns` surface in use.
 
 Upgrade `home` RAM, or pre-allocate with `--ram 1024` so the ratchet is a no-op.
 
 ### Two load-bearing implementation details
 
-Both of these fail at runtime, not build time. If you edit `remote-api.ts`, know them.
+Both fail at runtime, not at build time. Both apply to any edit of `remote-api.ts`.
 
-**`ns.ramOverride(8)` must be the literal first statement of `export async function main(ns)`.**
-The game's RAM analyzer only honours the override for a *function declaration* named `main` whose
+**Keep `ns.ramOverride(8)` as the literal first statement of `export async function main(ns)`.**
+The game's RAM analyzer honours the override only for a *function declaration* named `main` whose
 first statement is exactly that call with one numeric literal. It then returns 8 GB **without
-walking the module graph at all** — which is also what makes the identifier hazard (a local
-function named `print`, a variable named `flags`, `connect` at 32 GB without SF-4) evaporate for the
-whole tree.
+walking the module graph at all**, which is also what removes the identifier hazard (a local
+function named `print`, a variable named `flags`, `connect` at 32 GB without SF-4) for the whole
+tree.
 
-Written as `const main = async () => …`, or as `export default function`, it is not detected. The
-allocation silently drops to the ordinary static sum and nothing fails until the first expensive
-dispatch. **The acceptance gate is manual: `mem remoteApi/remote-api.js` must report exactly
-8.00 GB.**
+Written as `const main = async () => …`, or as `export default function`, the override is not
+detected. The allocation drops to the ordinary static sum, and nothing fails until the first
+expensive dispatch. **The acceptance gate is manual: `mem remoteApi/remote-api.js` must report
+exactly 8.00 GB.**
 
-**The main loop idles on a plain `setTimeout`, never `ns.sleep`.** `ns.sleep` sets `runningFn` at
+**Idle the main loop on a plain `setTimeout`, never `ns.sleep`.** `ns.sleep` sets `runningFn` at
 promise creation and clears it only in the timer callback, so the next inbound frame's `ns` call
-trips the concurrency guard — which does not throw catchably, it calls `killWorkerScript`. The
-socket, every subscription, and every in-flight request die with it. Same rule as
+trips the concurrency guard. That guard does not throw catchably; it calls `killWorkerScript`. The
+socket, every subscription, and every in-flight request die with it. The same rule applies in
 [ui-toolkit.md](ui-toolkit.md).
 
 ## Lifecycle
 
 **Installing augmentations kills it and nothing restarts it.** `prestigeWorkerScripts()` kills every
 worker and clears every port with no page reload. Point `Settings.AutoexecScript` at
-`remoteApi/remote-api.js` if you want it back automatically.
+`remoteApi/remote-api.js` to restart it automatically.
 
-A save export/import is different — the game restarts every running script, so it re-dials on its
-own with a new pid.
+A save export or import behaves differently: the game restarts every running script, so the API
+re-dials on its own with a new pid.
 
 ## Files
 
@@ -204,18 +207,18 @@ own with a new pid.
 |---|---|
 | `remote-api.ts` | Flags, token file, `atExit`, wiring, and a main loop that never touches `ns` |
 | `remote-worker.ts` | The detached worker `detach: true` execs |
-| `lib/dispatch.ts` | Every protocol decision. The big one. |
+| `lib/dispatch.ts` | Every protocol decision. The largest file in the directory. |
 | `lib/wire.ts` | Dial-out, framing, keepalive, backoff |
 | `lib/protocol.ts` | Envelopes and the error table |
 | `lib/serialize.ts` | The five sentinels and class-instance hardening |
-| `lib/paths.ts` | The three guard tables. Pure — no imports at all. |
+| `lib/paths.ts` | The three guard tables. Pure, with no imports at all. |
 | `lib/ratchet.ts` | On-demand RAM growth |
 | `lib/policy.ts` | Allow/deny hooks; `allowAll` by default |
 
-`lib/` is deliberately free of `ns` where it can be, so it is unit-testable off-game.
+`lib/` avoids `ns` wherever it can, which keeps it unit-testable off-game.
 
 ## See also
 
-- [bitwire-sdk.md](bitwire-sdk.md) — the typed Node client
-- [`examples/bitwire-dashboard`](../examples/bitwire-dashboard) — a working consumer
-- [coordination.md](coordination.md) — `PortType.REMOTE_API_REPLY` is claimed for worker replies
+- [bitwire-sdk.md](bitwire-sdk.md): the typed Node client
+- [`examples/bitwire-dashboard`](../examples/bitwire-dashboard): a working consumer
+- [coordination.md](coordination.md): `PortType.REMOTE_API_REPLY` is claimed for worker replies

@@ -1,14 +1,13 @@
-# OpenTelemetry — logs, metrics and traces
+# OpenTelemetry: logs, metrics and traces
 
 `shared/otlpLogger.ts` · `shared/otlpClient.ts` · `metric-scraper.ts`
 
-Ship your game's telemetry to a real observability stack. Grafana dashboards of your money curve,
-traces of a batch pipeline, counters per hacked server — all of it, from inside Bitburner, at **zero
-script RAM cost**.
+Exports telemetry from inside Bitburner to an observability stack at **zero script RAM cost**:
+Grafana dashboards of the money curve, traces of a batch pipeline, counters per hacked server.
 
-Two backends, one API. You do not have to know which one you are on.
+Two backends, one API. Calling code does not need to know which backend is active.
 
-## Start here: OtlpLogger
+## OtlpLogger
 
 ```ts
 import { ILogger, LogLevel } from "shared/logger";
@@ -25,8 +24,8 @@ const span = log.traces.startSpan("batch-pass");
 log.traces.endSpan(span);
 ```
 
-It is an `ILogger`, so it drops into anything already written against that interface — see
-[logging.md](logging.md).
+`OtlpLogger` implements `ILogger`, so it drops into anything already written against that interface
+(see [logging.md](logging.md)).
 
 ```ts
 interface OtlpLoggerConfig {
@@ -37,28 +36,27 @@ interface OtlpLoggerConfig {
 }
 ```
 
-### It picks its backend once, at construction
+### Backend selection happens once, at construction
 
 | Build | Backend | Notes |
 |---|---|---|
-| **Engine** — a fork exposing `ns.telemetry` | The game's own pipeline | The engine also auto-captures its own metrics and script logs. No scraper needed. |
-| **Stock** — no `ns.telemetry` | `OtlpClient` (below) | Pure user-space. Pair with `metric-scraper.js` for game-wide metrics. |
+| **Engine** (a fork exposing `ns.telemetry`) | The game's own pipeline | The engine also auto-captures its own metrics and script logs. No scraper needed. |
+| **Stock** (no `ns.telemetry`) | `OtlpClient` (below) | Pure user-space. Pair with `metric-scraper.js` for game-wide metrics. |
 
-The detection is a feature check on `ns.telemetry`, and the `NSTelemetry` interface is declared
-locally inside `otlpLogger.ts` rather than imported. That matters: it means the file **compiles
-against stock Netscript definitions**, so this repo works on an unmodified game. Importing a
-fork-only type from `NetScriptDefinitions.d.ts` is exactly the trap the previous version fell into
-— the moment filesync pulled stock definitions down from an unforked game, every script that logged
-stopped building.
+The detection is a feature check on `ns.telemetry`. The `NSTelemetry` interface is declared locally
+inside `otlpLogger.ts` rather than imported, so the file **compiles against stock Netscript
+definitions** and this repo works on an unmodified game. Do not import a fork-only type from
+`NetScriptDefinitions.d.ts`. The previous version did, and when filesync pulled stock definitions
+down from an unforked game, every script that logged stopped building.
 
 Level filtering and tail echo are handled once, here. On the stock path the underlying client is
-deliberately configured not to re-filter or re-echo.
+configured not to re-filter or re-echo.
 
-## OtlpClient — the stock-build backend
+## OtlpClient: the stock-build backend
 
-A complete user-space OTLP/JSON exporter. You rarely construct it directly; `OtlpLogger` does it
-for you. Reach for it when you want a second service name (which is what `metric-scraper.js` does)
-or explicit control over batching.
+A complete user-space OTLP/JSON exporter. `OtlpLogger` constructs one automatically, so direct
+construction is rarely needed. Construct it directly to use a second service name (which is what
+`metric-scraper.js` does) or to control batching explicitly.
 
 ```ts
 import { DEFAULT_OTLP_ENDPOINT, OtlpClient } from "shared/otlpClient";
@@ -78,37 +76,37 @@ flush on batch size, on `flushIntervalMs`, on an explicit `flush()`, and best-ef
 
 ### Why it costs no RAM
 
-Bitburner scripts run as ES modules in the page realm, so the browser's global `fetch` is in scope
-— and a bare `fetch(...)` reference is not in the RAM cost table. The file also never names `window`
+Bitburner scripts run as ES modules in the page realm, so the browser's global `fetch` is in scope,
+and a bare `fetch(...)` reference is not in the RAM cost table. The file also never names `window`
 or `document`, which would cost 25 GB each under static analysis (same trap as
 [ui-toolkit.md](ui-toolkit.md)).
 
-**Preserve both properties if you edit this file.** Neither failure is visible until runtime.
+**Preserve both properties when editing this file.** Neither failure is visible until runtime.
 
-Config worth knowing:
+Configuration:
 
 | Option | Default | |
 |---|---|---|
 | `endpoint` | `http://localhost:4318` | Base URL; per-signal paths appended |
 | `serviceName` | `bitburner-scripts` | Resource `service.name` |
-| `level` | `INFO` | Logs only — metrics and traces always emit |
+| `level` | `INFO` | Logs only; metrics and traces always emit |
 | `maxBatch` | 64 | Flush when this many records buffer |
 | `flushIntervalMs` | 5000 | Flush this often regardless |
 | `includeScriptInfo` | `true` | Auto-tag with pid/filename/server/args |
-| `resourceAttributes`, `headers`, `histogramBounds`, `echoToScriptLog` | — | |
+| `resourceAttributes`, `headers`, `histogramBounds`, `echoToScriptLog` | | |
 
-## metric-scraper.js — turnkey game metrics
+## metric-scraper.js: game-wide metrics
 
-On a stock build, `OtlpLogger` gets *your scripts'* telemetry out. It does not know anything about
-the game itself. `metric-scraper.js` fills that gap: run it on home, leave it, and get a live
-picture of your whole game with no per-script instrumentation.
+On a stock build, `OtlpLogger` exports the telemetry that scripts emit. It reports nothing about
+the game itself. `metric-scraper.js` covers that gap: run it on home and leave it running for a
+live picture of the whole game with no per-script instrumentation.
 
 ```
 run metric-scraper.js
 run metric-scraper.js --interval 5000 --endpoint http://localhost:4318
 ```
 
-**On an engine build it exits immediately** — the engine auto-captures this already, so a userspace
+**On an engine build it exits immediately.** The engine auto-captures this already, so a user-space
 scraper would double-count.
 
 Everything it emits carries a `{bitnode}` attribute and the service name `bitburner`:
@@ -122,27 +120,28 @@ Everything it emits carries a `{bitnode}` attribute and the service name `bitbur
 | `bitburner.player.income` | counter | per `{source}` |
 | `bitburner.scripts.running` | gauge | network-wide |
 | `bitburner.servers.ram_used` / `.ram_total` | gauge | owned servers |
-| `bitburner.faction.reputation` | gauge | per `{faction}` — **needs SF-4** |
+| `bitburner.faction.reputation` | gauge | per `{faction}`, **needs SF-4** |
 | `bitburner.gang.*` | gauge | respect, wanted level and penalty, territory, power, gain rates, member count |
 | `bitburner.gang.member.stat` | gauge | per `{member, stat}` |
 | `bitburner.gang.member.earned_respect` | gauge | per `{member}` |
 | `bitburner.gang.faction_reputation` | gauge | **needs SF-4** |
 
 Singularity is feature-detected once at startup and its metrics skipped (with a log line) when SF-4
-is absent. Gang metrics are skipped when you have no gang.
+is absent. Gang metrics are skipped when no gang exists.
 
 **The income counter measures only what happens while it runs.** It diffs
 `ns.getMoneySources().sinceInstall` each pass and counts positive deltas per source; negative
 deltas are expenses and are ignored. The first pass records a baseline and emits nothing, so income
-earned before you started the scraper does not appear.
+earned before the scraper started does not appear.
 
 ## Setting up a collector
 
-Any OTLP/HTTP receiver on `:4318` works. The one thing that is not optional:
+Any OTLP/HTTP receiver on `:4318` works. One setting is not optional.
 
-**Your collector must allow the browser's origin via CORS.** The game runs in a browser, so the
-browser blocks the POST before it ever leaves — you will see nothing at the collector and no error
-worth reading in the game. If telemetry is silently missing, check CORS first.
+**Configure the collector to allow the browser's origin via CORS.** The game runs in a browser, so
+without an allowed origin the browser blocks the POST before it ever leaves: nothing arrives at the
+collector and no useful error appears in the game. Check CORS first when telemetry is silently
+missing.
 
 A minimal `otelcol-contrib` receiver config:
 
@@ -159,18 +158,18 @@ receivers:
             - "file://"
 ```
 
-Steam/Electron builds and self-hosted copies send different origins. Add whichever yours uses.
+Steam/Electron builds and self-hosted copies send different origins. Add the one that applies.
 
 ## Picking a path
 
 | Situation | Do this |
 |---|---|
-| Stock game, want script telemetry | `OtlpLogger` — it falls back automatically |
+| Stock game, want script telemetry | `OtlpLogger`, which falls back automatically |
 | Stock game, want game-wide metrics | Also `run metric-scraper.js` |
 | Forked engine with `ns.telemetry` | `OtlpLogger`. Do not run the scraper. |
 | No collector at all | `Logger` from [logging.md](logging.md) |
 
 ## See also
 
-- [logging.md](logging.md) — the `ILogger` interface both share
-- [scripts.md](scripts.md) — `metric-scraper.js`, the turnkey exporter
+- [logging.md](logging.md): the `ILogger` interface both share
+- [scripts.md](scripts.md): `metric-scraper.js`, the game-wide metrics exporter

@@ -6,7 +6,7 @@ Reusable pieces. Import them into your own scripts.
 
 | | |
 |---|---|
-| [logging.md](logging.md) | `ILogger`, `Logger`, `RemoteLogger` — one interface, several destinations |
+| [logging.md](logging.md) | `ILogger`, `Logger`, `RemoteLogger`: one interface, several destinations |
 | [otel.md](otel.md) | OpenTelemetry logs, metrics and traces at zero script RAM |
 | [coordination.md](coordination.md) | Netscript ports, mutexes, runtime feature flags, script running |
 | [network.md](network.md) | Walking the server network |
@@ -32,18 +32,17 @@ Things you run.
 
 ## Where to start
 
-**Writing your own scripts?** [logging.md](logging.md) and [coordination.md](coordination.md) are
-the two you will use everywhere.
+**To write your own scripts:** read [logging.md](logging.md) and
+[coordination.md](coordination.md). Those two libraries are used everywhere.
 
-**Want to drive the game from outside?** [bitwire-game-api.md](bitwire-game-api.md), then
-[`examples/bitwire-dashboard`](../examples/bitwire-dashboard). That is the most interesting thing
-here.
+**To drive the game from outside:** read [bitwire-game-api.md](bitwire-game-api.md), then
+[`examples/bitwire-dashboard`](../examples/bitwire-dashboard).
 
-**Building an in-game window?** [ui-toolkit.md](ui-toolkit.md) before you write any code — two of
+**To build an in-game window:** read [ui-toolkit.md](ui-toolkit.md) before writing any code. Two of
 its rules fail in ways that are hard to diagnose from the symptom.
 
-**Just want something to run?** [scripts.md](scripts.md) — `solve-contracts.js` is free money and
-needs nothing.
+**To run something without setup:** see [scripts.md](scripts.md). `solve-contracts.js` runs on a
+stock game and needs no configuration.
 
 ## Design specs
 
